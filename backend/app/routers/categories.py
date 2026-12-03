@@ -1,7 +1,9 @@
+from collections.abc import Sequence
+
 from fastapi import APIRouter, HTTPException, status
 from psycopg.errors import UniqueViolation
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session
+from sqlmodel import Session, col, select
 
 from app.dependencies import CurrentUser, SessionDep
 from app.models import Category
@@ -28,6 +30,17 @@ def save(session: Session, category: Category) -> Category:
         raise
     session.refresh(category)
     return category
+
+
+@router.get("", response_model=list[CategoryPublic])
+def list_categories(
+    current_user: CurrentUser, session: SessionDep, include_archived: bool = False
+) -> Sequence[Category]:
+    statement = select(Category).where(Category.user_id == current_user.id)
+    if not include_archived:
+        statement = statement.where(col(Category.is_archived).is_(False))
+    # id は登録のたびに増えるので、登録した順になる
+    return session.exec(statement.order_by(col(Category.id))).all()
 
 
 @router.post(
