@@ -21,10 +21,15 @@ FDE志望のポートフォリオ兼、学習のためのプロジェクトで�
 
 ## よく使うコマンド
 
-<!-- プロジェクトの準備が終わったら、実際のコマンドに書き換える -->
-- 開発サーバー：`cd backend && uv run fastapi dev`
+初回は `backend/.env.example` を `backend/.env` にコピーして、接続先を記入する。
+
+- 依存のインストール：`cd backend && uv sync`
+- 開発サーバー：`cd backend && uv run fastapi dev`（API の画面は http://127.0.0.1:8000/docs）
 - テスト：`cd backend && uv run pytest`
-- マイグレーション：`cd backend && uv run alembic upgrade head`
+- Lint：`cd backend && uv run ruff check .`
+- 整形：`cd backend && uv run ruff format .`
+- マイグレーションの作成：`cd backend && uv run alembic revision --autogenerate -m "説明"`
+- マイグレーションの適用：`cd backend && uv run alembic upgrade head`
 
 ## 進め方のルール（学習が目的なので必ず守る）
 
