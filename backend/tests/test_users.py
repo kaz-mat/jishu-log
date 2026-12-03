@@ -8,25 +8,7 @@ from sqlmodel import Session
 
 from app.config import get_settings
 from app.models import User
-
-EMAIL = "user@example.com"
-PASSWORD = "password123"
-
-
-@pytest.fixture
-def user(client: TestClient) -> dict[str, Any]:
-    body = {"email": EMAIL, "password": PASSWORD, "timezone": "Asia/Tokyo"}
-    return client.post("/auth/register", json=body).json()
-
-
-@pytest.fixture
-def token(client: TestClient, user: dict[str, Any]) -> str:
-    form = {"username": EMAIL, "password": PASSWORD}
-    return client.post("/auth/login", data=form).json()["access_token"]
-
-
-def bearer(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}"}
+from tests.conftest import PASSWORD, bearer
 
 
 def make_token(claims: dict[str, Any], key: str | None = None) -> str:
