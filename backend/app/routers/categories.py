@@ -94,3 +94,13 @@ def update_category(
 ) -> Category:
     category.sqlmodel_update(body.model_dump(exclude_unset=True))
     return save(session, category)
+
+
+@router.delete(
+    "/{category_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={status.HTTP_404_NOT_FOUND: {"description": "カテゴリがない"}},
+)
+def delete_category(category: OwnCategory, session: SessionDep) -> None:
+    session.delete(category)
+    session.commit()
