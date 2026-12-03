@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: jishu
+          POSTGRES_DB: jishu_test
+          # CI の間だけ存在する DB なので、パスワードなしで接続する
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        # DB が接続を受け付けるまで、ステップの開始を待つ
+        options: >-
+          --health-cmd "pg_isready -U jishu -d jishu_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # 手元の backend/.env の代わりに、接続先を環境変数で渡す
+      # DATABASE_URL は必須の設定なので指定するが、この DB は作らず、接続もしない
+      # （テスト中は conftest.py が TEST_DATABASE_URL の値に差し替える）
+      DATABASE_URL: postgresql+psycopg://jishu@localhost:5432/jishu
+      TEST_DATABASE_URL: postgresql+psycopg://jishu@localhost:5432/jishu_test
+
+    steps:
+      # アクションは、後から中身が差し替わらないようにコミットの SHA で固定する。
+      # 更新は Dependabot がプルリクエストで提案する
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+
+      - run: uv sync --locked
+
+      - run: uv run ruff check .
+
+      - run: uv run ruff format --check .
+
+      - run: uv run pytest

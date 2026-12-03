@@ -21,10 +21,15 @@ FDE志望のポートフォリオ兼、学習のためのプロジェクトで�
 
 ## よく使うコマンド
 
-<!-- プロジェクトの準備が終わったら、実際のコマンドに書き換える -->
-- 開発サーバー：`cd backend && uv run fastapi dev`
+初回は `backend/.env.example` を `backend/.env` にコピーして、接続先を記入する。
+
+- 依存のインストール：`cd backend && uv sync`
+- 開発サーバー：`cd backend && uv run fastapi dev`（API の画面は http://127.0.0.1:8000/docs）
 - テスト：`cd backend && uv run pytest`
-- マイグレーション：`cd backend && uv run alembic upgrade head`
+- Lint：`cd backend && uv run ruff check .`
+- 整形：`cd backend && uv run ruff format .`
+- マイグレーションの作成：`cd backend && uv run alembic revision --autogenerate -m "説明"`
+- マイグレーションの適用：`cd backend && uv run alembic upgrade head`
 
 ## 進め方のルール（学習が目的なので必ず守る）
 
@@ -44,3 +49,7 @@ FDE志望のポートフォリオ兼、学習のためのプロジェクトで�
 - 型ヒントを必ず付ける
 - 秘密情報（JWTの鍵、DBの接続情報）は環境変数から読み、リポジトリに入れない
 - コミットメッセージはConventional Commits形式、英語で書く
+
+## タスク管理
+- タスクは GitHub の Issue で管理している。Issue 番号を言われたら `gh issue view <番号>` で内容を読んでから計画を立てる
+- プルリクエストは `gh pr create` で作り、説明に `Closes #<番号>` を入れる

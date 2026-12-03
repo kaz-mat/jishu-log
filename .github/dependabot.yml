@@ -1,0 +1,10 @@
+version: 2
+updates:
+  # GitHub Actions のアクションの更新を提案する
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      # コミットメッセージを Conventional Commits 形式にそろえる
+      prefix: "ci"
