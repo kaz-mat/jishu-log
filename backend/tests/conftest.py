@@ -4,11 +4,13 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import make_url
 from sqlmodel import Session
 
 from app.config import get_settings
-from app.db import get_engine
+from app.db import get_engine, get_session
+from app.main import app
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 
@@ -46,3 +48,11 @@ def session() -> Iterator[Session]:
         with Session(bind=connection, join_transaction_mode="create_savepoint") as s:
             yield s
         transaction.rollback()
+
+
+@pytest.fixture
+def client(session: Session) -> Iterator[TestClient]:
+    """API がテスト用のセッションを使うクライアント。書き込みは終了時に取り消される。"""
+    app.dependency_overrides[get_session] = lambda: session
+    yield TestClient(app)
+    app.dependency_overrides.clear()
