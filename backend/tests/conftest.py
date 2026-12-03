@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic import command
@@ -13,6 +14,8 @@ from app.db import get_engine, get_session
 from app.main import app
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
+EMAIL = "user@example.com"
+PASSWORD = "password123"
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -56,3 +59,39 @@ def client(session: Session) -> Iterator[TestClient]:
     app.dependency_overrides[get_session] = lambda: session
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+def register(client: TestClient, email: str) -> dict[str, Any]:
+    body = {"email": email, "password": PASSWORD, "timezone": "Asia/Tokyo"}
+    return client.post("/auth/register", json=body).json()
+
+
+def login(client: TestClient, email: str) -> str:
+    form = {"username": email, "password": PASSWORD}
+    return client.post("/auth/login", data=form).json()["access_token"]
+
+
+def bearer(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def user(client: TestClient) -> dict[str, Any]:
+    return register(client, EMAIL)
+
+
+@pytest.fixture
+def token(client: TestClient, user: dict[str, Any]) -> str:
+    return login(client, EMAIL)
+
+
+@pytest.fixture
+def auth_headers(token: str) -> dict[str, str]:
+    return bearer(token)
+
+
+@pytest.fixture
+def other_auth_headers(client: TestClient) -> dict[str, str]:
+    """他人のデータを確認するための、2人目のユーザー。"""
+    register(client, "other@example.com")
+    return bearer(login(client, "other@example.com"))

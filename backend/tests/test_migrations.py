@@ -1,3 +1,4 @@
+import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import DateTime, inspect
@@ -17,10 +18,18 @@ def test_test_database_is_migrated() -> None:
     assert inspect(get_engine()).has_table("alembic_version")
 
 
-def test_users_created_at_is_timestamptz() -> None:
-    columns = {c["name"]: c for c in inspect(get_engine()).get_columns("users")}
+@pytest.mark.parametrize(
+    ("table", "column"),
+    [
+        ("users", "created_at"),
+        ("categories", "created_at"),
+        ("categories", "updated_at"),
+    ],
+)
+def test_datetime_columns_are_timestamptz(table: str, column: str) -> None:
+    columns = {c["name"]: c for c in inspect(get_engine()).get_columns(table)}
 
-    column_type = columns["created_at"]["type"]
+    column_type = columns[column]["type"]
     assert isinstance(column_type, DateTime)
     assert column_type.timezone
 
