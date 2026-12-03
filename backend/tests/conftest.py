@@ -5,6 +5,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import make_url
+from sqlmodel import Session
 
 from app.config import get_settings
 from app.db import get_engine
@@ -34,3 +35,14 @@ def test_database() -> Iterator[None]:
         get_engine().dispose()
     get_settings.cache_clear()
     get_engine.cache_clear()
+
+
+@pytest.fixture
+def session() -> Iterator[Session]:
+    """テストが書き込んだデータを、テストの終了時に取り消すセッション。"""
+    with get_engine().connect() as connection:
+        transaction = connection.begin()
+        # テスト内の commit は SAVEPOINT の確定になり、外側の rollback で取り消せる
+        with Session(bind=connection, join_transaction_mode="create_savepoint") as s:
+            yield s
+        transaction.rollback()
