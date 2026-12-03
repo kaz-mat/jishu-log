@@ -5,7 +5,14 @@ from functools import lru_cache
 from typing import Annotated
 from zoneinfo import available_timezones
 
-from pydantic import AfterValidator, BaseModel, EmailStr, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    EmailStr,
+    Field,
+    StringConstraints,
+    field_validator,
+)
 
 from app.models import DEFAULT_CATEGORY_COLOR
 
@@ -62,6 +69,23 @@ class CategoryCreate(BaseModel):
     name: CategoryName
     description: CategoryDescription | None = None
     color: Color = DEFAULT_CATEGORY_COLOR
+
+
+class CategoryUpdate(BaseModel):
+    """送られた項目だけを変更する。None は「送られていない」を表す既定値。"""
+
+    name: CategoryName | None = None
+    description: CategoryDescription | None = None
+    color: Color | None = None
+    is_archived: bool | None = None
+
+    # 既定値には実行されないので、null が送られた場合だけ失敗する
+    @field_validator("name", "color", "is_archived", mode="before")
+    @classmethod
+    def reject_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("null は指定できません")
+        return value
 
 
 class CategoryPublic(BaseModel):

@@ -1,19 +1,42 @@
 from collections.abc import Sequence
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from psycopg.errors import UniqueViolation
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from app.dependencies import CurrentUser, SessionDep
 from app.models import Category
-from app.schemas import CategoryCreate, CategoryPublic
+from app.schemas import CategoryCreate, CategoryPublic, CategoryUpdate
 
 router = APIRouter(
     prefix="/categories",
     tags=["categories"],
     responses={status.HTTP_401_UNAUTHORIZED: {"description": "認証に失敗"}},
 )
+
+# id の列（integer）に入る最大の値
+MAX_ID = 2**31 - 1
+
+
+def get_own_category(
+    category_id: int, current_user: CurrentUser, session: SessionDep
+) -> Category:
+    """自分のカテゴリを取り出す。存在しないものも他人のものも、同じ 404 にする。"""
+    category = None
+    # 範囲外の値を DB に渡すとエラー（500）になるので、先に除く
+    if 0 < category_id <= MAX_ID:
+        statement = select(Category).where(
+            Category.id == category_id, Category.user_id == current_user.id
+        )
+        category = session.exec(statement).first()
+    if category is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "カテゴリがありません")
+    return category
+
+
+OwnCategory = Annotated[Category, Depends(get_own_category)]
 
 
 def save(session: Session, category: Category) -> Category:
@@ -55,4 +78,19 @@ def create_category(
     # 認証で DB から読んだユーザーには、必ず id がある
     assert current_user.id is not None
     category = Category(user_id=current_user.id, **body.model_dump())
+    return save(session, category)
+
+
+@router.patch(
+    "/{category_id}",
+    response_model=CategoryPublic,
+    responses={
+        status.HTTP_404_NOT_FOUND: {"description": "カテゴリがない"},
+        status.HTTP_409_CONFLICT: {"description": "同名のカテゴリがある"},
+    },
+)
+def update_category(
+    body: CategoryUpdate, category: OwnCategory, session: SessionDep
+) -> Category:
+    category.sqlmodel_update(body.model_dump(exclude_unset=True))
     return save(session, category)
