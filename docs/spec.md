@@ -121,7 +121,7 @@ API が返す時刻と受け取る時刻は、どちらもタイムゾーン付�
 - JWT の有効期限は7日。更新用のトークンは作らない
 - ログインが必要な API は、`Authorization: Bearer <access_token>` を付けて呼ぶ。トークンがない、不正、期限切れ、ユーザーがいない場合は401
 - 未登録のメールアドレスとパスワード違いは同じ401を返し、登録の有無を知らせない
-- `GET /users/me` と `PATCH /users/me` の応答は、登録の応答と同じ形。`PATCH /users/me` で変更できるのは `timezone` だけ
+- `GET /users/me` と `PATCH /users/me` の応答は、登録の応答と同じ形。`PATCH /users/me` で変更できるのは `timezone` だけで、指定は必須（他の項目は送っても無視する）
 
 ### 計測
 

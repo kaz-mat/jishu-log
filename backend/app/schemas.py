@@ -32,6 +32,10 @@ class UserCreate(BaseModel):
     timezone: TimezoneName
 
 
+class UserUpdate(BaseModel):
+    timezone: TimezoneName
+
+
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
