@@ -5,7 +5,9 @@ from functools import lru_cache
 from typing import Annotated
 from zoneinfo import available_timezones
 
-from pydantic import AfterValidator, BaseModel, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, StringConstraints
+
+from app.models import DEFAULT_CATEGORY_COLOR
 
 
 @lru_cache
@@ -24,6 +26,14 @@ Email = Annotated[EmailStr, AfterValidator(str.lower)]
 TimezoneName = Annotated[str, AfterValidator(validate_timezone)]
 # DB の接続の設定にかかわらず、UTC（末尾が Z）で返す
 UtcDatetime = Annotated[datetime, AfterValidator(lambda value: value.astimezone(UTC))]
+
+CategoryName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)
+]
+CategoryDescription = Annotated[str, StringConstraints(max_length=1000)]
+Color = Annotated[
+    str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$"), AfterValidator(str.upper)
+]
 
 
 class UserCreate(BaseModel):
@@ -46,3 +56,19 @@ class UserPublic(BaseModel):
     email: str
     timezone: str
     created_at: UtcDatetime
+
+
+class CategoryCreate(BaseModel):
+    name: CategoryName
+    description: CategoryDescription | None = None
+    color: Color = DEFAULT_CATEGORY_COLOR
+
+
+class CategoryPublic(BaseModel):
+    id: int
+    name: str
+    description: str | None
+    color: str
+    is_archived: bool
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
