@@ -4,18 +4,27 @@ from pydantic_settings import SettingsConfigDict
 
 from app.config import Settings
 
+DATABASE_URL = "postgresql+psycopg://u:p@localhost/db"
+JWT_SECRET = "x" * 32
+
 
 class IsolatedSettings(Settings):
     # 開発用の .env の影響を受けないようにする
     model_config = SettingsConfigDict(env_file=None)
 
 
-def test_reads_database_url_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:p@localhost/db")
+@pytest.fixture(autouse=True)
+def env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """必須の設定がそろった状態にして、テストごとに1つだけ崩す。"""
+    monkeypatch.setenv("DATABASE_URL", DATABASE_URL)
+    monkeypatch.setenv("JWT_SECRET", JWT_SECRET)
 
+
+def test_reads_settings_from_env() -> None:
     settings = IsolatedSettings()
 
-    assert settings.database_url == "postgresql+psycopg://u:p@localhost/db"
+    assert settings.database_url == DATABASE_URL
+    assert settings.jwt_secret == JWT_SECRET
 
 
 def test_fails_without_database_url(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -27,6 +36,20 @@ def test_fails_without_database_url(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_fails_with_empty_database_url(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", "")
+
+    with pytest.raises(ValidationError):
+        IsolatedSettings()
+
+
+def test_fails_without_jwt_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("JWT_SECRET")
+
+    with pytest.raises(ValidationError):
+        IsolatedSettings()
+
+
+def test_fails_with_short_jwt_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("JWT_SECRET", "x" * 31)
 
     with pytest.raises(ValidationError):
         IsolatedSettings()
