@@ -8,6 +8,7 @@ from sqlmodel import Session
 from app.models import StudySession
 
 Headers = dict[str, str]
+Record = dict[str, Any]
 
 
 @pytest.fixture
@@ -16,12 +17,12 @@ def category_id(client: TestClient, auth_headers: Headers) -> int:
     return client.post("/categories", json=body, headers=auth_headers).json()["id"]
 
 
-def start(client: TestClient, headers: Headers, category_id: int) -> Any:
+def start(client: TestClient, headers: Headers, category_id: int) -> Record:
     body = {"category_id": category_id, "note": "回帰分析"}
     return client.post("/sessions/start", json=body, headers=headers).json()
 
 
-def current(client: TestClient, headers: Headers) -> Any:
+def current(client: TestClient, headers: Headers) -> Record | None:
     response = client.get("/sessions/current", headers=headers)
     assert response.status_code == 200
     return response.json()

@@ -32,12 +32,13 @@ def test_returns_token(client: TestClient, user_id: int, username: str) -> None:
     assert claims["exp"] - claims["iat"] == timedelta(days=7).total_seconds()
 
 
+@pytest.mark.usefixtures("user_id")
 @pytest.mark.parametrize(
     ("username", "password"),
     [(EMAIL, "wrong-password"), ("nobody@example.com", PASSWORD)],
 )
 def test_rejects_wrong_credentials(
-    client: TestClient, user_id: int, username: str, password: str
+    client: TestClient, username: str, password: str
 ) -> None:
     response = client.post(
         "/auth/login", data={"username": username, "password": password}
