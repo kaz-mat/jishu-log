@@ -69,3 +69,10 @@ def start_timer(
         raise
     session.refresh(record)
     return record
+
+
+@router.get("/current", response_model=StudySessionPublic | None)
+def read_current(current_user: CurrentUser, session: SessionDep) -> StudySession | None:
+    """計測中の記録を返す。なければ null。"""
+    assert current_user.id is not None
+    return find_running(session, current_user.id)
