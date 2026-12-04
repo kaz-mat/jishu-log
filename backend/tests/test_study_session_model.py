@@ -1,7 +1,12 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from psycopg.errors import CheckViolation, ForeignKeyViolation, UniqueViolation
+from psycopg.errors import (
+    CheckViolation,
+    ExclusionViolation,
+    ForeignKeyViolation,
+    UniqueViolation,
+)
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
@@ -29,13 +34,17 @@ def category(session: Session) -> Category:
 
 
 def add_record(
-    session: Session, category: Category, ended_at: datetime | None = None
+    session: Session,
+    category: Category,
+    ended_at: datetime | None = None,
+    *,
+    started_at: datetime = STARTED_AT,
 ) -> StudySession:
     assert category.id is not None
     record = StudySession(
         user_id=category.user_id,
         category_id=category.id,
-        started_at=STARTED_AT,
+        started_at=started_at,
         ended_at=ended_at,
     )
     session.add(record)
@@ -47,7 +56,10 @@ def add_record(
 def violation(error: pytest.ExceptionInfo[IntegrityError]) -> tuple[type, str | None]:
     """どの制約で拒否されたかを返す。"""
     original = error.value.orig
-    assert isinstance(original, (CheckViolation, ForeignKeyViolation, UniqueViolation))
+    assert isinstance(
+        original,
+        (CheckViolation, ExclusionViolation, ForeignKeyViolation, UniqueViolation),
+    )
     return type(original), original.diag.constraint_name
 
 
@@ -73,11 +85,54 @@ def test_rejects_second_running_record(session: Session, category: Category) -> 
     )
 
 
-def test_allows_many_finished_records(session: Session, category: Category) -> None:
-    add_record(session, category, ended_at=STARTED_AT + ONE_HOUR)
+def test_allows_adjacent_records(session: Session, category: Category) -> None:
+    second = STARTED_AT + ONE_HOUR
+    third = second + ONE_HOUR
+    add_record(session, category, ended_at=second)
+    add_record(session, category, ended_at=third, started_at=second)
+
+    # 終了と開始が同じ時刻なら、計測中の記録も続けて持てる
+    assert add_record(session, category, started_at=third).id is not None
+
+
+@pytest.mark.parametrize(
+    ("first_end", "start", "end"),
+    [
+        (ONE_HOUR, timedelta(0), ONE_HOUR),  # 同じ時間
+        (ONE_HOUR, -ONE_HOUR, 2 * ONE_HOUR),  # 全体を含む
+        (ONE_HOUR, ONE_HOUR / 2, None),  # 計測中の開始が、終了した記録の中
+        (None, 5 * ONE_HOUR, 6 * ONE_HOUR),  # 計測中の記録より後
+    ],
+)
+def test_rejects_overlapping_records(
+    session: Session,
+    category: Category,
+    first_end: timedelta | None,
+    start: timedelta,
+    end: timedelta | None,
+) -> None:
+    add_record(
+        session,
+        category,
+        ended_at=None if first_end is None else STARTED_AT + first_end,
+    )
+
+    with pytest.raises(IntegrityError) as error:
+        add_record(
+            session,
+            category,
+            ended_at=None if end is None else STARTED_AT + end,
+            started_at=STARTED_AT + start,
+        )
+
+    assert violation(error) == (ExclusionViolation, "ex_study_sessions_no_overlap")
+
+
+def test_allows_same_time_for_each_user(session: Session, category: Category) -> None:
+    other = make_category(session, "other@example.com")
     add_record(session, category, ended_at=STARTED_AT + ONE_HOUR)
 
-    assert add_record(session, category).id is not None
+    assert add_record(session, other, ended_at=STARTED_AT + ONE_HOUR).id is not None
 
 
 def test_allows_running_record_for_each_user(

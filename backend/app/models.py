@@ -8,6 +8,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
+from sqlalchemy.dialects.postgresql import ExcludeConstraint
 from sqlmodel import Field, SQLModel
 
 DEFAULT_CATEGORY_COLOR = "#94A3B8"
@@ -69,6 +70,15 @@ class StudySession(SQLModel, table=True):
         # ended_at が空の行は、比較の結果が不明になるので拒否されない
         CheckConstraint(
             "ended_at > started_at", name="ck_study_sessions_ended_after_started"
+        ),
+        # 同じユーザーで時間の範囲が重なる行を拒否する（btree_gist が必要）。
+        # 範囲は終了を含まず、ended_at が空なら上限がない。
+        # 自動生成はこの制約を比較しないので、変えるときはマイグレーションも手で書く
+        ExcludeConstraint(
+            ("user_id", "="),
+            (text("tstzrange(started_at, ended_at)"), "&&"),
+            name="ex_study_sessions_no_overlap",
+            using="gist",
         ),
     )
 
