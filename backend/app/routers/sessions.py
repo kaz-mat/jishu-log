@@ -1,12 +1,19 @@
+from datetime import datetime, timedelta
+
 from fastapi import APIRouter, HTTPException, status
 from psycopg.errors import UniqueViolation
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, or_, select
 
 from app.dependencies import CurrentUser, SessionDep
-from app.models import StudySession, utc_now
+from app.models import Category, StudySession, User, utc_now
 from app.routers.categories import get_own_category
-from app.schemas import StudySessionPublic, TimerStart, TimerStop
+from app.schemas import (
+    StudySessionCreate,
+    StudySessionPublic,
+    TimerStart,
+    TimerStop,
+)
 
 router = APIRouter(
     prefix="/sessions",
@@ -31,6 +38,51 @@ def already_running() -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, "すでに計測中です")
 
 
+MAX_DURATION = timedelta(hours=24)
+
+
+def unprocessable(detail: str) -> HTTPException:
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
+
+
+def get_usable_category(
+    category_id: int, current_user: User, session: Session
+) -> Category:
+    """記録に使えるカテゴリを返す。他人のものは 404、アーカイブ済みは 422。"""
+    category = get_own_category(category_id, current_user, session)
+    if category.is_archived:
+        raise unprocessable("アーカイブ済みのカテゴリには記録できません")
+    return category
+
+
+def check_period(started_at: datetime, ended_at: datetime) -> None:
+    """手動で指定した開始と終了を確認する。"""
+    if ended_at <= started_at:
+        raise unprocessable("終了は開始より後にしてください")
+    if ended_at - started_at > MAX_DURATION:
+        raise unprocessable("1件の長さは24時間までです")
+    if ended_at > utc_now():
+        raise unprocessable("未来の時刻は登録できません")
+
+
+def check_overlap(
+    session: Session, user_id: int, started_at: datetime, ended_at: datetime
+) -> None:
+    """同じユーザーの記録と時間が重なれば 409。"""
+    # 終了と開始が同じ時刻なら重ならないので、等号は含めない
+    statement = select(StudySession).where(
+        StudySession.user_id == user_id,
+        StudySession.started_at < ended_at,
+        or_(
+            # 計測中の記録は、開始以降ずっと続くとみなす
+            col(StudySession.ended_at).is_(None),
+            col(StudySession.ended_at) > started_at,
+        ),
+    )
+    if session.exec(statement).first():
+        raise HTTPException(status.HTTP_409_CONFLICT, "ほかの記録と時間が重なります")
+
+
 @router.post(
     "/start",
     status_code=status.HTTP_201_CREATED,
@@ -47,12 +99,7 @@ def start_timer(
     body: TimerStart, current_user: CurrentUser, session: SessionDep
 ) -> StudySession:
     assert current_user.id is not None
-    category = get_own_category(body.category_id, current_user, session)
-    if category.is_archived:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "アーカイブ済みのカテゴリでは計測できません",
-        )
+    get_usable_category(body.category_id, current_user, session)
     if find_running(session, current_user.id):
         raise already_running()
 
@@ -99,6 +146,34 @@ def stop_timer(
     # note を送っていない場合は、元のメモを残す
     if body and "note" in body.model_fields_set:
         record.note = body.note
+    session.add(record)
+    session.commit()
+    session.refresh(record)
+    return record
+
+
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    response_model=StudySessionPublic,
+    responses={
+        status.HTTP_404_NOT_FOUND: {"description": "カテゴリがない"},
+        status.HTTP_409_CONFLICT: {"description": "ほかの記録と時間が重なる"},
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "description": "入力の誤り、またはアーカイブ済みのカテゴリ"
+        },
+    },
+)
+def create_record(
+    body: StudySessionCreate, current_user: CurrentUser, session: SessionDep
+) -> StudySession:
+    """記録を手動で登録する。"""
+    assert current_user.id is not None
+    get_usable_category(body.category_id, current_user, session)
+    check_period(body.started_at, body.ended_at)
+    check_overlap(session, current_user.id, body.started_at, body.ended_at)
+
+    record = StudySession(user_id=current_user.id, **body.model_dump())
     session.add(record)
     session.commit()
     session.refresh(record)

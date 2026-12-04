@@ -7,6 +7,7 @@ from zoneinfo import available_timezones
 
 from pydantic import (
     AfterValidator,
+    AwareDatetime,
     BaseModel,
     EmailStr,
     Field,
@@ -105,6 +106,14 @@ class TimerStart(BaseModel):
 
 
 class TimerStop(BaseModel):
+    note: Note | None = None
+
+
+class StudySessionCreate(BaseModel):
+    category_id: int
+    # タイムゾーンのない時刻は受け付けない
+    started_at: AwareDatetime
+    ended_at: AwareDatetime
     note: Note | None = None
 
 
