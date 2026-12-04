@@ -104,6 +104,10 @@ class TimerStart(BaseModel):
     note: Note | None = None
 
 
+class TimerStop(BaseModel):
+    note: Note | None = None
+
+
 class StudySessionPublic(BaseModel):
     id: int
     category_id: int
