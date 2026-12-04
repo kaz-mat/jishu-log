@@ -79,3 +79,64 @@ def test_rejects_request_without_token(
 
     assert response.status_code == 401
     assert listed(client, auth_headers) == [category]
+
+
+def add_record(
+    client: TestClient, headers: Headers, category: Category, *, running: bool
+) -> None:
+    body = {"category_id": category["id"]}
+    assert client.post("/sessions/start", json=body, headers=headers).is_success
+    if not running:
+        assert client.post("/sessions/stop", headers=headers).is_success
+
+
+@pytest.mark.parametrize("running", [False, True])
+def test_rejects_deleting_category_with_record(
+    client: TestClient, auth_headers: Headers, category: Category, running: bool
+) -> None:
+    add_record(client, auth_headers, category, running=running)
+
+    response = client.delete(f"/categories/{category['id']}", headers=auth_headers)
+
+    assert response.status_code == 409
+    assert "アーカイブ" in response.json()["detail"]
+    assert listed(client, auth_headers) == [category]
+
+
+def test_allows_archiving_category_after_rejection(
+    client: TestClient, auth_headers: Headers, category: Category
+) -> None:
+    add_record(client, auth_headers, category, running=False)
+    url = f"/categories/{category['id']}"
+    assert client.delete(url, headers=auth_headers).status_code == 409
+
+    response = client.patch(url, json={"is_archived": True}, headers=auth_headers)
+
+    assert response.status_code == 200
+
+
+def test_deletes_category_when_only_others_have_records(
+    client: TestClient, auth_headers: Headers, category: Category
+) -> None:
+    used = create(client, auth_headers, "Economics")
+    add_record(client, auth_headers, used, running=False)
+
+    response = client.delete(f"/categories/{category['id']}", headers=auth_headers)
+
+    assert response.status_code == 204
+
+
+def test_hides_used_category_of_another_user(
+    client: TestClient,
+    auth_headers: Headers,
+    other_auth_headers: Headers,
+    category: Category,
+) -> None:
+    add_record(client, auth_headers, category, running=False)
+
+    response = client.delete(
+        f"/categories/{category['id']}", headers=other_auth_headers
+    )
+
+    # 記録があることも知らせず、404 にする
+    assert response.status_code == 404

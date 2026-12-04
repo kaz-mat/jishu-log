@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from psycopg.errors import UniqueViolation
+from psycopg.errors import ForeignKeyViolation, UniqueViolation
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
@@ -99,8 +99,21 @@ def update_category(
 @router.delete(
     "/{category_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses={status.HTTP_404_NOT_FOUND: {"description": "カテゴリがない"}},
+    responses={
+        status.HTTP_404_NOT_FOUND: {"description": "カテゴリがない"},
+        status.HTTP_409_CONFLICT: {"description": "学習記録がある"},
+    },
 )
 def delete_category(category: OwnCategory, session: SessionDep) -> None:
     session.delete(category)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError as error:
+        session.rollback()
+        # 記録があるかは、DB の外部キーで判定する（同時に記録が増えても防げる）
+        if isinstance(error.orig, ForeignKeyViolation):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "学習記録があるカテゴリは削除できません。アーカイブしてください",
+            ) from error
+        raise

@@ -24,6 +24,10 @@ def test_test_database_is_migrated() -> None:
         ("users", "created_at"),
         ("categories", "created_at"),
         ("categories", "updated_at"),
+        ("study_sessions", "started_at"),
+        ("study_sessions", "ended_at"),
+        ("study_sessions", "created_at"),
+        ("study_sessions", "updated_at"),
     ],
 )
 def test_datetime_columns_are_timestamptz(table: str, column: str) -> None:

@@ -1,6 +1,13 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import Column, DateTime, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    DateTime,
+    Index,
+    UniqueConstraint,
+    text,
+)
 from sqlmodel import Field, SQLModel
 
 DEFAULT_CATEGORY_COLOR = "#94A3B8"
@@ -43,5 +50,43 @@ class Category(SQLModel, table=True):
     updated_at: datetime = Field(
         default_factory=utc_now,
         # 行を更新するたびに、現在の時刻を入れ直す
+        sa_column=Column(DateTime(timezone=True), nullable=False, onupdate=utc_now),
+    )
+
+
+class StudySession(SQLModel, table=True):
+    """学習記録。ended_at が空の行は計測中。"""
+
+    __tablename__ = "study_sessions"  # pyright: ignore[reportAssignmentType]
+    __table_args__ = (
+        # 計測中の行だけを対象にするので、終了した記録は何件でも持てる
+        Index(
+            "ix_study_sessions_one_running_per_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+        # ended_at が空の行は、比較の結果が不明になるので拒否されない
+        CheckConstraint(
+            "ended_at > started_at", name="ck_study_sessions_ended_after_started"
+        ),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id")
+    category_id: int = Field(foreign_key="categories.id")
+    started_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    ended_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True))
+    )
+    note: str | None = Field(default=None, max_length=1000)
+    created_at: datetime = Field(
+        default_factory=utc_now,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    updated_at: datetime = Field(
+        default_factory=utc_now,
         sa_column=Column(DateTime(timezone=True), nullable=False, onupdate=utc_now),
     )
