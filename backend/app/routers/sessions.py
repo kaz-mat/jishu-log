@@ -1,6 +1,9 @@
-from datetime import datetime, timedelta
+from collections.abc import Sequence
+from datetime import date, datetime, time, timedelta
+from typing import Annotated
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 from psycopg.errors import UniqueViolation
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, or_, select
@@ -81,6 +84,67 @@ def check_overlap(
     )
     if session.exec(statement).first():
         raise HTTPException(status.HTTP_409_CONFLICT, "ほかの記録と時間が重なります")
+
+
+# from、to を省略したときの日数
+DEFAULT_DAYS = 7
+
+
+def resolve_period(
+    date_from: date | None, date_to: date | None, today: date
+) -> tuple[date, date]:
+    """省略された日付を補って、期間の最初と最後の日を返す。"""
+    last = date_to or today
+    if date_from is None:
+        # 最後の日を含めて7日間。date.min より前の日付は作れないので、そこで止める
+        first = date.fromordinal(max(last.toordinal() - (DEFAULT_DAYS - 1), 1))
+    else:
+        first = date_from
+    if first > last:
+        raise unprocessable("from は to 以前の日付にしてください")
+    return first, last
+
+
+def start_of_day(day: date, timezone: ZoneInfo) -> datetime:
+    """その地域で day が始まる時刻を返す。夏時間の分は ZoneInfo が反映する。"""
+    return datetime.combine(day, time.min, tzinfo=timezone)
+
+
+@router.get(
+    "",
+    response_model=list[StudySessionPublic],
+    responses={
+        status.HTTP_404_NOT_FOUND: {"description": "カテゴリがない"},
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {"description": "入力の誤り"},
+    },
+)
+def list_records(
+    current_user: CurrentUser,
+    session: SessionDep,
+    # from は Python の予約語なので、引数名を変えて alias で指定する
+    date_from: Annotated[date | None, Query(alias="from")] = None,
+    date_to: Annotated[date | None, Query(alias="to")] = None,
+    category_id: int | None = None,
+) -> Sequence[StudySession]:
+    """開始した日が期間に入る記録を、新しい順に返す。"""
+    timezone = ZoneInfo(current_user.timezone)
+    today = utc_now().astimezone(timezone).date()
+    first, last = resolve_period(date_from, date_to, today)
+
+    statement = select(StudySession).where(
+        StudySession.user_id == current_user.id,
+        StudySession.started_at >= start_of_day(first, timezone),
+    )
+    # date.max には翌日がないので、上限を付けない
+    if last < date.max:
+        next_day = last + timedelta(days=1)
+        statement = statement.where(
+            StudySession.started_at < start_of_day(next_day, timezone)
+        )
+    if category_id is not None:
+        get_own_category(category_id, current_user, session)
+        statement = statement.where(StudySession.category_id == category_id)
+    return session.exec(statement.order_by(col(StudySession.started_at).desc())).all()
 
 
 @router.post(
