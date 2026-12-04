@@ -316,3 +316,17 @@ def update_record(
     session.commit()
     session.refresh(record)
     return record
+
+
+@router.delete(
+    "/{record_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={status.HTTP_404_NOT_FOUND: {"description": "記録がない"}},
+)
+def delete_record(
+    record_id: int, current_user: CurrentUser, session: SessionDep
+) -> None:
+    """記録を削除する。計測中の記録も削除できる。"""
+    assert current_user.id is not None
+    session.delete(get_own_record(session, current_user.id, record_id))
+    session.commit()
