@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
 from app.models import StudySession
+from app.routers import sessions
 
 Headers = dict[str, str]
 
@@ -217,6 +218,24 @@ def test_checks_overlap_with_running_record(
     )
 
     assert response.status_code == status
+
+
+def test_converts_constraint_violation_to_409(
+    client: TestClient,
+    session: Session,
+    auth_headers: Headers,
+    category_id: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    body = {"category_id": category_id, "started_at": at(0), "ended_at": at(1)}
+    create(client, auth_headers, **body)
+    # 同時のリクエストが API の確認をすり抜けた状況を作る
+    monkeypatch.setattr(sessions, "check_overlap", lambda *args, **kwargs: None)
+
+    response = create(client, auth_headers, **body)
+
+    assert response.status_code == 409
+    assert len(session.exec(select(StudySession)).all()) == 1
 
 
 def test_allows_same_time_as_another_user(

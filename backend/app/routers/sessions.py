@@ -4,7 +4,7 @@ from typing import Annotated
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query, status
-from psycopg.errors import UniqueViolation
+from psycopg.errors import ExclusionViolation, UniqueViolation
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, or_, select
 
@@ -66,6 +66,26 @@ def unprocessable(detail: str) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
 
 
+def overlapping() -> HTTPException:
+    return HTTPException(status.HTTP_409_CONFLICT, "ほかの記録と時間が重なります")
+
+
+def save_record(session: Session, record: StudySession) -> StudySession:
+    """記録を保存する。同時のリクエストが API の確認をすり抜けても、DB の制約で防ぐ。"""
+    session.add(record)
+    try:
+        session.commit()
+    except IntegrityError as error:
+        session.rollback()
+        if isinstance(error.orig, UniqueViolation):
+            raise already_running() from error
+        if isinstance(error.orig, ExclusionViolation):
+            raise overlapping() from error
+        raise
+    session.refresh(record)
+    return record
+
+
 def get_usable_category(
     category_id: int, current_user: User, session: Session
 ) -> Category:
@@ -113,7 +133,7 @@ def check_overlap(
     if exclude_id is not None:
         statement = statement.where(StudySession.id != exclude_id)
     if session.exec(statement).first():
-        raise HTTPException(status.HTTP_409_CONFLICT, "ほかの記録と時間が重なります")
+        raise overlapping()
 
 
 # from、to を省略したときの日数
@@ -203,17 +223,7 @@ def start_timer(
         started_at=utc_now(),
         note=body.note,
     )
-    session.add(record)
-    try:
-        session.commit()
-    except IntegrityError as error:
-        session.rollback()
-        # 同時のリクエストが上の確認をすり抜けても、DB の一意インデックスで防ぐ
-        if isinstance(error.orig, UniqueViolation):
-            raise already_running() from error
-        raise
-    session.refresh(record)
-    return record
+    return save_record(session, record)
 
 
 @router.get("/current", response_model=StudySessionPublic | None)
@@ -268,10 +278,7 @@ def create_record(
     check_overlap(session, current_user.id, body.started_at, body.ended_at)
 
     record = StudySession(user_id=current_user.id, **body.model_dump())
-    session.add(record)
-    session.commit()
-    session.refresh(record)
-    return record
+    return save_record(session, record)
 
 
 @router.patch(
@@ -312,10 +319,7 @@ def update_record(
         )
 
     record.sqlmodel_update(changes)
-    session.add(record)
-    session.commit()
-    session.refresh(record)
-    return record
+    return save_record(session, record)
 
 
 @router.delete(

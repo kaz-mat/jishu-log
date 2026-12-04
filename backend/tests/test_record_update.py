@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 from app.models import StudySession
+from app.routers import sessions
 
 Headers = dict[str, str]
 
@@ -167,6 +168,27 @@ def test_checks_overlap_excluding_itself(
     add_record(session, user["id"], category_id, 2, 3)
 
     assert update(client, auth_headers, record_id, **body).status_code == status
+
+
+def test_converts_constraint_violation_to_409(
+    client: TestClient,
+    session: Session,
+    user: dict[str, Any],
+    auth_headers: Headers,
+    category_id: int,
+    record_id: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    add_record(session, user["id"], category_id, 2, 3)
+    # 同時のリクエストが API の確認をすり抜けた状況を作る
+    monkeypatch.setattr(sessions, "check_overlap", lambda *args, **kwargs: None)
+
+    response = update(client, auth_headers, record_id, ended_at=at(2.5))
+
+    assert response.status_code == 409
+    record = session.get(StudySession, record_id)
+    assert record is not None
+    assert record.ended_at == BASE + timedelta(hours=1)
 
 
 def test_edits_note_and_category_of_record_over_24_hours(
