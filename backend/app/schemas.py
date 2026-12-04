@@ -117,6 +117,23 @@ class StudySessionCreate(BaseModel):
     note: Note | None = None
 
 
+class StudySessionUpdate(BaseModel):
+    """送られた項目だけを変更する。None は「送られていない」を表す既定値。"""
+
+    category_id: int | None = None
+    started_at: AwareDatetime | None = None
+    ended_at: AwareDatetime | None = None
+    note: Note | None = None
+
+    # ended_at の null は、記録が計測中かどうかで扱いが変わるので、API で確認する
+    @field_validator("category_id", "started_at", mode="before")
+    @classmethod
+    def reject_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("null は指定できません")
+        return value
+
+
 class StudySessionPublic(BaseModel):
     id: int
     category_id: int

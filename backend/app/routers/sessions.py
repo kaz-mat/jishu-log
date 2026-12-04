@@ -10,10 +10,11 @@ from sqlmodel import Session, col, or_, select
 
 from app.dependencies import CurrentUser, SessionDep
 from app.models import Category, StudySession, User, utc_now
-from app.routers.categories import get_own_category
+from app.routers.categories import MAX_ID, get_own_category
 from app.schemas import (
     StudySessionCreate,
     StudySessionPublic,
+    StudySessionUpdate,
     TimerStart,
     TimerStop,
 )
@@ -37,6 +38,23 @@ def find_running(
     return session.exec(statement).first()
 
 
+def get_own_record(
+    session: Session, user_id: int, record_id: int, *, for_update: bool = False
+) -> StudySession:
+    """自分の記録を取り出す。存在しないものも他人のものも、同じ 404 にする。"""
+    record = None
+    if 0 < record_id <= MAX_ID:
+        statement = select(StudySession).where(
+            StudySession.id == record_id, StudySession.user_id == user_id
+        )
+        if for_update:
+            statement = statement.with_for_update()
+        record = session.exec(statement).first()
+    if record is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "記録がありません")
+    return record
+
+
 def already_running() -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, "すでに計測中です")
 
@@ -58,8 +76,12 @@ def get_usable_category(
     return category
 
 
-def check_period(started_at: datetime, ended_at: datetime) -> None:
-    """手動で指定した開始と終了を確認する。"""
+def check_period(started_at: datetime, ended_at: datetime | None) -> None:
+    """手動で指定した開始と終了を確認する。ended_at が None なら計測中。"""
+    if ended_at is None:
+        if started_at > utc_now():
+            raise unprocessable("未来の時刻は登録できません")
+        return
     if ended_at <= started_at:
         raise unprocessable("終了は開始より後にしてください")
     if ended_at - started_at > MAX_DURATION:
@@ -69,19 +91,27 @@ def check_period(started_at: datetime, ended_at: datetime) -> None:
 
 
 def check_overlap(
-    session: Session, user_id: int, started_at: datetime, ended_at: datetime
+    session: Session,
+    user_id: int,
+    started_at: datetime,
+    ended_at: datetime | None,
+    *,
+    exclude_id: int | None = None,
 ) -> None:
-    """同じユーザーの記録と時間が重なれば 409。"""
+    """同じユーザーの記録と時間が重なれば 409。exclude_id は修正中の記録。"""
+    # 計測中の記録は、開始以降ずっと続くとみなす。
     # 終了と開始が同じ時刻なら重ならないので、等号は含めない
     statement = select(StudySession).where(
         StudySession.user_id == user_id,
-        StudySession.started_at < ended_at,
         or_(
-            # 計測中の記録は、開始以降ずっと続くとみなす
             col(StudySession.ended_at).is_(None),
             col(StudySession.ended_at) > started_at,
         ),
     )
+    if ended_at is not None:
+        statement = statement.where(StudySession.started_at < ended_at)
+    if exclude_id is not None:
+        statement = statement.where(StudySession.id != exclude_id)
     if session.exec(statement).first():
         raise HTTPException(status.HTTP_409_CONFLICT, "ほかの記録と時間が重なります")
 
@@ -238,6 +268,50 @@ def create_record(
     check_overlap(session, current_user.id, body.started_at, body.ended_at)
 
     record = StudySession(user_id=current_user.id, **body.model_dump())
+    session.add(record)
+    session.commit()
+    session.refresh(record)
+    return record
+
+
+@router.patch(
+    "/{record_id}",
+    response_model=StudySessionPublic,
+    responses={
+        status.HTTP_404_NOT_FOUND: {"description": "記録またはカテゴリがない"},
+        status.HTTP_409_CONFLICT: {"description": "ほかの記録と時間が重なる"},
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "description": "入力の誤り、またはアーカイブ済みのカテゴリへの変更"
+        },
+    },
+)
+def update_record(
+    record_id: int,
+    body: StudySessionUpdate,
+    current_user: CurrentUser,
+    session: SessionDep,
+) -> StudySession:
+    """送られた項目だけを修正する。"""
+    assert current_user.id is not None
+    # 同時に停止が来ても、停止した時刻を上書きしないように行をロックする
+    record = get_own_record(session, current_user.id, record_id, for_update=True)
+    changes = body.model_dump(exclude_unset=True)
+
+    if "ended_at" in changes and body.ended_at is None and record.ended_at:
+        raise unprocessable("終了した記録は計測中に戻せません")
+    # 元のカテゴリのままなら、アーカイブ済みでも修正できる
+    if body.category_id is not None and body.category_id != record.category_id:
+        get_usable_category(body.category_id, current_user, session)
+    # メモやカテゴリだけの修正では、時刻を確認しない
+    if "started_at" in changes or "ended_at" in changes:
+        started_at = body.started_at or record.started_at
+        ended_at = changes.get("ended_at", record.ended_at)
+        check_period(started_at, ended_at)
+        check_overlap(
+            session, current_user.id, started_at, ended_at, exclude_id=record.id
+        )
+
+    record.sqlmodel_update(changes)
     session.add(record)
     session.commit()
     session.refresh(record)
