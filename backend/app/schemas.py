@@ -38,6 +38,7 @@ CategoryName = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)
 ]
 CategoryDescription = Annotated[str, StringConstraints(max_length=1000)]
+Note = Annotated[str, StringConstraints(max_length=1000)]
 Color = Annotated[
     str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$"), AfterValidator(str.upper)
 ]
@@ -94,5 +95,20 @@ class CategoryPublic(BaseModel):
     description: str | None
     color: str
     is_archived: bool
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+
+
+class TimerStart(BaseModel):
+    category_id: int
+    note: Note | None = None
+
+
+class StudySessionPublic(BaseModel):
+    id: int
+    category_id: int
+    started_at: UtcDatetime
+    ended_at: UtcDatetime | None
+    note: str | None
     created_at: UtcDatetime
     updated_at: UtcDatetime
