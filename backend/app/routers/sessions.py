@@ -8,7 +8,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, or_, select
 
 from app.dependencies import CurrentUser, SessionDep
-from app.errors import ApiError, ErrorCode
+from app.errors import (
+    ApiError,
+    ErrorCode,
+    error_response,
+    invalid_input_response,
+    unprocessable_response,
+)
 from app.models import Category, StudySession, User, utc_now
 from app.periods import local_start_date, resolve_period, today_in
 from app.routers.categories import MAX_ID, get_own_category
@@ -23,7 +29,7 @@ from app.schemas import (
 router = APIRouter(
     prefix="/sessions",
     tags=["sessions"],
-    responses={status.HTTP_401_UNAUTHORIZED: {"description": "認証に失敗"}},
+    responses={status.HTTP_401_UNAUTHORIZED: error_response("認証に失敗")},
 )
 
 
@@ -129,8 +135,10 @@ def check_overlap(
     "",
     response_model=list[StudySessionPublic],
     responses={
-        status.HTTP_404_NOT_FOUND: {"description": "カテゴリがない"},
-        status.HTTP_422_UNPROCESSABLE_CONTENT: {"description": "入力の誤り"},
+        status.HTTP_404_NOT_FOUND: error_response("カテゴリがない"),
+        status.HTTP_422_UNPROCESSABLE_CONTENT: unprocessable_response(
+            "入力の誤り、または期間の指定の誤り"
+        ),
     },
 )
 def list_records(
@@ -160,11 +168,11 @@ def list_records(
     status_code=status.HTTP_201_CREATED,
     response_model=StudySessionPublic,
     responses={
-        status.HTTP_404_NOT_FOUND: {"description": "カテゴリがない"},
-        status.HTTP_409_CONFLICT: {"description": "計測中の記録がある"},
-        status.HTTP_422_UNPROCESSABLE_CONTENT: {
-            "description": "入力の誤り、またはアーカイブ済みのカテゴリ"
-        },
+        status.HTTP_404_NOT_FOUND: error_response("カテゴリがない"),
+        status.HTTP_409_CONFLICT: error_response("計測中の記録がある"),
+        status.HTTP_422_UNPROCESSABLE_CONTENT: unprocessable_response(
+            "入力の誤り、またはアーカイブ済みのカテゴリ"
+        ),
     },
 )
 def start_timer(
@@ -194,7 +202,10 @@ def read_current(current_user: CurrentUser, session: SessionDep) -> StudySession
 @router.post(
     "/stop",
     response_model=StudySessionPublic,
-    responses={status.HTTP_409_CONFLICT: {"description": "計測中の記録がない"}},
+    responses={
+        status.HTTP_409_CONFLICT: error_response("計測中の記録がない"),
+        status.HTTP_422_UNPROCESSABLE_CONTENT: invalid_input_response(),
+    },
 )
 def stop_timer(
     current_user: CurrentUser, session: SessionDep, body: TimerStop | None = None
@@ -219,11 +230,11 @@ def stop_timer(
     status_code=status.HTTP_201_CREATED,
     response_model=StudySessionPublic,
     responses={
-        status.HTTP_404_NOT_FOUND: {"description": "カテゴリがない"},
-        status.HTTP_409_CONFLICT: {"description": "ほかの記録と時間が重なる"},
-        status.HTTP_422_UNPROCESSABLE_CONTENT: {
-            "description": "入力の誤り、またはアーカイブ済みのカテゴリ"
-        },
+        status.HTTP_404_NOT_FOUND: error_response("カテゴリがない"),
+        status.HTTP_409_CONFLICT: error_response("ほかの記録と時間が重なる"),
+        status.HTTP_422_UNPROCESSABLE_CONTENT: unprocessable_response(
+            "入力の誤り、またはアーカイブ済みのカテゴリ"
+        ),
     },
 )
 def create_record(
@@ -243,11 +254,11 @@ def create_record(
     "/{record_id}",
     response_model=StudySessionPublic,
     responses={
-        status.HTTP_404_NOT_FOUND: {"description": "記録またはカテゴリがない"},
-        status.HTTP_409_CONFLICT: {"description": "ほかの記録と時間が重なる"},
-        status.HTTP_422_UNPROCESSABLE_CONTENT: {
-            "description": "入力の誤り、またはアーカイブ済みのカテゴリへの変更"
-        },
+        status.HTTP_404_NOT_FOUND: error_response("記録またはカテゴリがない"),
+        status.HTTP_409_CONFLICT: error_response("ほかの記録と時間が重なる"),
+        status.HTTP_422_UNPROCESSABLE_CONTENT: unprocessable_response(
+            "入力の誤り、またはアーカイブ済みのカテゴリへの変更"
+        ),
     },
 )
 def update_record(
@@ -283,7 +294,10 @@ def update_record(
 @router.delete(
     "/{record_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses={status.HTTP_404_NOT_FOUND: {"description": "記録がない"}},
+    responses={
+        status.HTTP_404_NOT_FOUND: error_response("記録がない"),
+        status.HTTP_422_UNPROCESSABLE_CONTENT: invalid_input_response(),
+    },
 )
 def delete_record(
     record_id: int, current_user: CurrentUser, session: SessionDep

@@ -1,11 +1,13 @@
 """API が返すエラー。画面は detail の文章ではなく、code で判別する。"""
 
 from enum import StrEnum
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 
 class ErrorCode(StrEnum):
@@ -107,6 +109,38 @@ class ApiError(HTTPException):
             headers = {"WWW-Authenticate": "Bearer"}
         super().__init__(status_code, detail, headers)
         self.code = code
+
+
+class ErrorResponse(BaseModel):
+    code: ErrorCode
+    detail: str
+
+
+class ValidationErrorItem(BaseModel):
+    loc: list[str | int]
+    type: str
+    msg: str
+
+
+class ValidationErrorResponse(BaseModel):
+    code: Literal[ErrorCode.VALIDATION_ERROR]
+    detail: list[ValidationErrorItem]
+
+
+# 以下は、ルーターの responses に指定して、/openapi.json にエラーの形を載せる
+def error_response(description: str) -> dict[str, Any]:
+    return {"model": ErrorResponse, "description": description}
+
+
+def invalid_input_response() -> dict[str, Any]:
+    """入力の型の誤りだけが起こる 422。"""
+    return {"model": ValidationErrorResponse, "description": "入力の誤り"}
+
+
+def unprocessable_response(description: str) -> dict[str, Any]:
+    """入力の型の誤りと、コード付きの誤りの両方が起こる 422。"""
+    model = ErrorResponse | ValidationErrorResponse
+    return {"model": model, "description": description}
 
 
 def register_error_handlers(app: FastAPI) -> None:

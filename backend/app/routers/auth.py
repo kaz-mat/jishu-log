@@ -7,7 +7,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
 from app.dependencies import SessionDep
-from app.errors import ApiError, ErrorCode
+from app.errors import (
+    ApiError,
+    ErrorCode,
+    error_response,
+    invalid_input_response,
+)
 from app.models import User
 from app.schemas import Token, UserCreate, UserPublic
 from app.security import create_access_token, hash_password, verify_password
@@ -22,7 +27,10 @@ DUMMY_PASSWORD_HASH = hash_password("dummy-password")
     "/register",
     status_code=status.HTTP_201_CREATED,
     response_model=UserPublic,
-    responses={status.HTTP_409_CONFLICT: {"description": "メールアドレスが登録済み"}},
+    responses={
+        status.HTTP_409_CONFLICT: error_response("メールアドレスが登録済み"),
+        status.HTTP_422_UNPROCESSABLE_CONTENT: invalid_input_response(),
+    },
 )
 def register(body: UserCreate, session: SessionDep) -> User:
     user = User(
@@ -45,7 +53,10 @@ def register(body: UserCreate, session: SessionDep) -> User:
 
 @router.post(
     "/login",
-    responses={status.HTTP_401_UNAUTHORIZED: {"description": "認証に失敗"}},
+    responses={
+        status.HTTP_401_UNAUTHORIZED: error_response("認証に失敗"),
+        status.HTTP_422_UNPROCESSABLE_CONTENT: invalid_input_response(),
+    },
 )
 def login(
     form: Annotated[OAuth2PasswordRequestForm, Depends()], session: SessionDep

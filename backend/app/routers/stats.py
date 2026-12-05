@@ -6,7 +6,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 
 from app.dependencies import CurrentUser, SessionDep
-from app.errors import ApiError, ErrorCode
+from app.errors import (
+    ApiError,
+    ErrorCode,
+    error_response,
+    unprocessable_response,
+)
 from app.periods import resolve_period, today_in
 from app.schemas import (
     CategoryMinutes,
@@ -29,8 +34,10 @@ router = APIRouter(
     prefix="/stats",
     tags=["stats"],
     responses={
-        status.HTTP_401_UNAUTHORIZED: {"description": "認証に失敗"},
-        status.HTTP_422_UNPROCESSABLE_CONTENT: {"description": "期間の指定の誤り"},
+        status.HTTP_401_UNAUTHORIZED: error_response("認証に失敗"),
+        status.HTTP_422_UNPROCESSABLE_CONTENT: unprocessable_response(
+            "期間の指定の誤り"
+        ),
     },
 )
 
