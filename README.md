@@ -148,6 +148,16 @@ curl "http://127.0.0.1:8000/stats/summary?from=2026-12-01&to=2026-12-07" \
 | 集計 | `GET /stats/daily` | 日ごと・カテゴリごとの合計 |
 | 集計 | `GET /stats/by-category` | カテゴリ別の合計と割合 |
 
+## エラーの応答
+
+エラーには、変わらない `code` と英語の `detail` が入ります。画面は `code` を見て、表示する言語の文章を選びます。
+
+```json
+{"code": "category_name_taken", "detail": "A category with this name already exists"}
+```
+
+入力の型の誤り（422）は、`code` が `validation_error`、`detail` が FastAPI の標準の配列です。コードの一覧は [docs/spec.md](docs/spec.md) にあります。
+
 ## 設計判断
 
 ### タイマーはサーバーで管理する
