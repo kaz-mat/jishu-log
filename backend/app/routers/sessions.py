@@ -10,6 +10,7 @@ from sqlmodel import Session, col, or_, select
 
 from app.dependencies import CurrentUser, SessionDep
 from app.models import Category, StudySession, User, utc_now
+from app.periods import resolve_period
 from app.routers.categories import MAX_ID, get_own_category
 from app.schemas import (
     StudySessionCreate,
@@ -134,25 +135,6 @@ def check_overlap(
         statement = statement.where(StudySession.id != exclude_id)
     if session.exec(statement).first():
         raise overlapping()
-
-
-# from、to を省略したときの日数
-DEFAULT_DAYS = 7
-
-
-def resolve_period(
-    date_from: date | None, date_to: date | None, today: date
-) -> tuple[date, date]:
-    """省略された日付を補って、期間の最初と最後の日を返す。"""
-    last = date_to or today
-    if date_from is None:
-        # 最後の日を含めて7日間。date.min より前の日付は作れないので、そこで止める
-        first = date.fromordinal(max(last.toordinal() - (DEFAULT_DAYS - 1), 1))
-    else:
-        first = date_from
-    if first > last:
-        raise unprocessable("from は to 以前の日付にしてください")
-    return first, last
 
 
 def start_of_day(day: date, timezone: ZoneInfo) -> datetime:

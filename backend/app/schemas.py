@@ -1,6 +1,6 @@
 """API のリクエストとレスポンスの型。"""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from functools import lru_cache
 from typing import Annotated
 from zoneinfo import available_timezones
@@ -142,3 +142,24 @@ class StudySessionPublic(BaseModel):
     note: str | None
     created_at: UtcDatetime
     updated_at: UtcDatetime
+
+
+class CategoryMinutes(BaseModel):
+    category_id: int
+    name: str
+    color: str
+    minutes: int
+
+
+# 項目名の date が型の date と重なるので、型に別の名前を付ける
+CalendarDate = date
+
+
+class DayStats(BaseModel):
+    date: CalendarDate
+    total_minutes: int
+    by_category: list[CategoryMinutes]
+
+
+class DailyStats(BaseModel):
+    days: list[DayStats]
