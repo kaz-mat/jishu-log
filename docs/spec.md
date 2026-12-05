@@ -246,7 +246,7 @@ API が返す時刻と受け取る時刻は、どちらもタイムゾーン付�
 | カテゴリ管理 | 登録、名前・説明・色の変更、アーカイブ | `/categories` |
 | ログイン・登録 | メールアドレスとパスワード。登録時にブラウザのタイムゾーンを自動で送り、設定で変更できる | `/auth/*`、`/users/me` |
 
-画面から API を呼ぶために、API 側では CORS を設定します。JWT をブラウザのどこに保存するか（メモリか localStorage か）は、README に理由と一緒に書きます。
+画面から API を呼ぶために、API 側では CORS を設定します。許可するオリジンは環境変数 `CORS_ORIGINS`（JSON の配列）で指定し、省略すると `http://localhost:5173` だけを許可します。許可するメソッドは `GET`、`POST`、`PATCH`、`DELETE`、ヘッダーは `Authorization` と `Content-Type` で、Cookie などの資格情報の送信は許可しません。JWT をブラウザのどこに保存するか（メモリか localStorage か）は、README に理由と一緒に書きます。
 
 ## 作業計画と完了条件
 

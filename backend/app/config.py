@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(default="", min_length=32, validate_default=True)
     # テストを実行するときだけ必要
     test_database_url: str | None = None
+    # API の呼び出しを許可する画面のアドレス。既定は Vite の開発サーバー
+    cors_origins: list[str] = ["http://localhost:5173"]
 
 
 @lru_cache
