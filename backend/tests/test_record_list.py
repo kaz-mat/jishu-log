@@ -255,3 +255,45 @@ def test_rejects_unknown_category(
 
 def test_rejects_request_without_token(client: TestClient) -> None:
     assert client.get("/sessions").status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("timezone", "started_at"),
+    [
+        # タイムゾーンのデータの版によって、時差が違うことがある地域と時刻
+        ("America/Winnipeg", "2026-11-15T05:30:00"),
+        ("America/Havana", "2026-11-15T04:30:00"),
+    ],
+)
+def test_judges_date_the_same_way_as_stats(
+    client: TestClient,
+    session: Session,
+    user: dict[str, Any],
+    auth_headers: Headers,
+    category_id: int,
+    timezone: str,
+    started_at: str,
+) -> None:
+    client.patch("/users/me", json={"timezone": timezone}, headers=auth_headers)
+    start = utc(started_at)
+    record = StudySession(
+        user_id=user["id"],
+        category_id=category_id,
+        started_at=start,
+        ended_at=start + timedelta(hours=1),
+    )
+    session.add(record)
+    session.commit()
+    query = "?from=2026-11-14&to=2026-11-15"
+    response = client.get(f"/stats/daily{query}", headers=auth_headers)
+    counted = [d["date"] for d in response.json()["days"] if d["total_minutes"]]
+
+    listed = [
+        day
+        for day in ["2026-11-14", "2026-11-15"]
+        if list_ids(client, auth_headers, f"?from={day}&to={day}")
+    ]
+
+    # どちらの日になるかはデータの版で変わるので、2つの API が一致することを確認する
+    assert len(counted) == 1
+    assert listed == counted

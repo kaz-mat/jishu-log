@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
@@ -10,7 +10,7 @@ from sqlmodel import Session, col, or_, select
 
 from app.dependencies import CurrentUser, SessionDep
 from app.models import Category, StudySession, User, utc_now
-from app.periods import resolve_period
+from app.periods import local_start_date, resolve_period
 from app.routers.categories import MAX_ID, get_own_category
 from app.schemas import (
     StudySessionCreate,
@@ -137,11 +137,6 @@ def check_overlap(
         raise overlapping()
 
 
-def start_of_day(day: date, timezone: ZoneInfo) -> datetime:
-    """その地域で day が始まる時刻を返す。夏時間の分は ZoneInfo が反映する。"""
-    return datetime.combine(day, time.min, tzinfo=timezone)
-
-
 @router.get(
     "",
     response_model=list[StudySessionPublic],
@@ -159,20 +154,13 @@ def list_records(
     category_id: int | None = None,
 ) -> Sequence[StudySession]:
     """開始した日が期間に入る記録を、新しい順に返す。"""
-    timezone = ZoneInfo(current_user.timezone)
-    today = utc_now().astimezone(timezone).date()
+    today = utc_now().astimezone(ZoneInfo(current_user.timezone)).date()
     first, last = resolve_period(date_from, date_to, today)
 
     statement = select(StudySession).where(
         StudySession.user_id == current_user.id,
-        StudySession.started_at >= start_of_day(first, timezone),
+        local_start_date(current_user.timezone).between(first, last),
     )
-    # date.max には翌日がないので、上限を付けない
-    if last < date.max:
-        next_day = last + timedelta(days=1)
-        statement = statement.where(
-            StudySession.started_at < start_of_day(next_day, timezone)
-        )
     if category_id is not None:
         get_own_category(category_id, current_user, session)
         statement = statement.where(StudySession.category_id == category_id)

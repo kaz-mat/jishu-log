@@ -3,9 +3,23 @@
 from datetime import date
 
 from fastapi import HTTPException, status
+from sqlalchemy import Cast, Date, cast, func
+from sqlmodel import col
+
+from app.models import StudySession
 
 # from、to を省略したときの日数
 DEFAULT_DAYS = 7
+
+
+def local_start_date(timezone_name: str) -> Cast[date]:
+    """記録を開始した、その地域での日付を表す SQL の式。
+
+    一覧と集計で同じ式を使い、日付の判定を PostgreSQL にそろえる。
+    """
+    # timezone(zone, t) は t AT TIME ZONE zone と同じで、その地域の日時になる
+    local_start = func.timezone(timezone_name, col(StudySession.started_at))
+    return cast(local_start, Date)
 
 
 def resolve_period(
