@@ -53,3 +53,16 @@ def test_fails_with_short_jwt_secret(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(ValidationError):
         IsolatedSettings()
+
+
+def test_allows_vite_dev_server_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+
+    assert IsolatedSettings().cors_origins == ["http://localhost:5173"]
+
+
+def test_reads_cors_origins_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    # list の設定は、JSON の配列で指定する
+    monkeypatch.setenv("CORS_ORIGINS", '["https://app.example.com"]')
+
+    assert IsolatedSettings().cors_origins == ["https://app.example.com"]
