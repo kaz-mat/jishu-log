@@ -44,7 +44,7 @@ Jishu の仕様です。実装はこの仕様に沿って進め、変更が必�
 | id | 整数 | 主キー |
 | email | 文字列 | 必須、全体で重複不可。大文字小文字は区別せず、小文字にして保存する |
 | password_hash | 文字列 | 必須。平文のパスワードは保存しない |
-| timezone | 文字列 | 必須。IANA の名前（例：`Asia/Tokyo`、`America/New_York`）。存在しない名前は422。登録時は画面がブラウザのタイムゾーンを送る |
+| timezone | 文字列 | 必須。IANA の名前（例：`Asia/Tokyo`、`America/New_York`）。存在しない名前は422。`CET`、`EET`、`MET`、`WET` は、PostgreSQL では夏時間が反映されないので受け付けない（422）。登録時は画面がブラウザのタイムゾーンを送る |
 | created_at | 日時 | 作成日時 |
 
 ### categories（カテゴリ）

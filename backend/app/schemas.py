@@ -17,11 +17,21 @@ from pydantic import (
 
 from app.models import DEFAULT_CATEGORY_COLOR
 
+# 受け付けないタイムゾーン名
+EXCLUDED_TIMEZONES = {
+    # OS によって一覧に含まれるが、IANA の地域名ではない
+    "localtime",
+    # PostgreSQL では略称として扱われ、夏時間が反映されない
+    "CET",
+    "EET",
+    "MET",
+    "WET",
+}
+
 
 @lru_cache
 def timezone_names() -> frozenset[str]:
-    # localtime は OS によって一覧に含まれるが、IANA の地域名ではない
-    return frozenset(available_timezones() - {"localtime"})
+    return frozenset(available_timezones() - EXCLUDED_TIMEZONES)
 
 
 def validate_timezone(value: str) -> str:

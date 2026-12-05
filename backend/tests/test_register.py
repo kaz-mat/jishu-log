@@ -50,7 +50,19 @@ def test_rejects_registered_email(client: TestClient, email: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "timezone", ["Asia/Nowhere", "asia/tokyo", "localtime", "+09:00", ""]
+    "timezone",
+    [
+        "Asia/Nowhere",
+        "asia/tokyo",
+        "localtime",
+        "+09:00",
+        "",
+        # PostgreSQL では略称として扱われ、夏時間が反映されない
+        "CET",
+        "EET",
+        "MET",
+        "WET",
+    ],
 )
 def test_rejects_unknown_timezone(client: TestClient, timezone: str) -> None:
     response = client.post("/auth/register", json=VALID_USER | {"timezone": timezone})
