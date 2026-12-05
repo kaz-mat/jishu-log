@@ -1,7 +1,8 @@
 """学習記録の集計。"""
 
+from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func
@@ -58,3 +59,22 @@ def daily_totals(
             CategoryTotal(day, category.id, category.name, category.color, seconds)
         )
     return totals
+
+
+def seconds_by_day(totals: list[CategoryTotal]) -> dict[date, Decimal]:
+    """カテゴリごとの合計を、日ごとの秒数にまとめる。記録のない日は含まない。"""
+    result: defaultdict[date, Decimal] = defaultdict(Decimal)
+    for total in totals:
+        result[total.day] += total.seconds
+    return dict(result)
+
+
+def count_streak_days(studied: set[date], today: date) -> int:
+    """today まで連続して勉強した日数を返す。studied は勉強した日。"""
+    # 今日はまだ勉強していなくても、昨日まで続いていれば途切れていない
+    day = today if today in studied else today - timedelta(days=1)
+    count = 0
+    while day in studied:
+        count += 1
+        day -= timedelta(days=1)
+    return count

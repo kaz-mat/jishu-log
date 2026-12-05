@@ -13,8 +13,16 @@ from app.schemas import (
     CategoryStats,
     DailyStats,
     DayStats,
+    StatsRange,
+    SummaryStats,
 )
-from app.stats import CategoryTotal, daily_totals, to_minutes
+from app.stats import (
+    CategoryTotal,
+    count_streak_days,
+    daily_totals,
+    seconds_by_day,
+    to_minutes,
+)
 
 router = APIRouter(
     prefix="/stats",
@@ -29,14 +37,20 @@ router = APIRouter(
 MAX_RANGE_DAYS = 366
 
 
+def get_today(current_user: CurrentUser, session: SessionDep) -> date:
+    """ユーザーのタイムゾーンでの今日を返す。"""
+    return today_in(session, current_user.timezone)
+
+
+Today = Annotated[date, Depends(get_today)]
+
+
 def get_period(
-    current_user: CurrentUser,
-    session: SessionDep,
+    today: Today,
     date_from: Annotated[date | None, Query(alias="from")] = None,
     date_to: Annotated[date | None, Query(alias="to")] = None,
 ) -> tuple[date, date]:
     """集計する期間の、最初と最後の日を返す。"""
-    today = today_in(session, current_user.timezone)
     first, last = resolve_period(date_from, date_to, today)
     if (last - first).days + 1 > MAX_RANGE_DAYS:
         raise HTTPException(
@@ -124,3 +138,30 @@ def read_by_category(
         if to_minutes(seconds) > 0
     ]
     return CategoryStats(total_minutes=to_minutes(total_seconds), categories=categories)
+
+
+@router.get("/summary", response_model=SummaryStats)
+def read_summary(
+    period: Period, today: Today, current_user: CurrentUser, session: SessionDep
+) -> SummaryStats:
+    """今日の合計、期間の合計と1日平均、連続学習日数を返す。"""
+    assert current_user.id is not None
+    first, last = period
+    days = (last - first).days + 1
+    in_range = daily_totals(
+        session, current_user.id, current_user.timezone, first, last
+    )
+    range_seconds = sum((total.seconds for total in in_range), Decimal(0))
+    # 今日の合計と連続学習日数は、期間の指定に関係なく、今日までの全記録から求める
+    history = seconds_by_day(
+        daily_totals(session, current_user.id, current_user.timezone, date.min, today)
+    )
+    # 合計が1分以上の日を、勉強した日と数える
+    studied = {day for day, seconds in history.items() if to_minutes(seconds) > 0}
+    return SummaryStats(
+        range=StatsRange(date_from=first, date_to=last, days=days),
+        today_minutes=to_minutes(history.get(today, Decimal(0))),
+        range_total_minutes=to_minutes(range_seconds),
+        daily_average_minutes=to_minutes(range_seconds / days),
+        streak_days=count_streak_days(studied, today),
+    )

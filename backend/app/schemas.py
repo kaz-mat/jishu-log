@@ -182,3 +182,18 @@ class CategoryShare(CategoryMinutes):
 class CategoryStats(BaseModel):
     total_minutes: int
     categories: list[CategoryShare]
+
+
+class StatsRange(BaseModel):
+    # from は Python の予約語なので、応答の項目名だけを from にする
+    date_from: date = Field(serialization_alias="from")
+    date_to: date = Field(serialization_alias="to")
+    days: int
+
+
+class SummaryStats(BaseModel):
+    range: StatsRange
+    today_minutes: int
+    range_total_minutes: int
+    daily_average_minutes: int
+    streak_days: int
