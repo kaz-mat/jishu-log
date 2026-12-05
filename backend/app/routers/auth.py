@@ -1,12 +1,18 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from fastapi.security import OAuth2PasswordRequestForm
 from psycopg.errors import UniqueViolation
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
 from app.dependencies import SessionDep
+from app.errors import (
+    ApiError,
+    ErrorCode,
+    error_response,
+    invalid_input_response,
+)
 from app.models import User
 from app.schemas import Token, UserCreate, UserPublic
 from app.security import create_access_token, hash_password, verify_password
@@ -21,7 +27,10 @@ DUMMY_PASSWORD_HASH = hash_password("dummy-password")
     "/register",
     status_code=status.HTTP_201_CREATED,
     response_model=UserPublic,
-    responses={status.HTTP_409_CONFLICT: {"description": "メールアドレスが登録済み"}},
+    responses={
+        status.HTTP_409_CONFLICT: error_response("メールアドレスが登録済み"),
+        status.HTTP_422_UNPROCESSABLE_CONTENT: invalid_input_response(),
+    },
 )
 def register(body: UserCreate, session: SessionDep) -> User:
     user = User(
@@ -36,9 +45,7 @@ def register(body: UserCreate, session: SessionDep) -> User:
         session.rollback()
         # 事前に検索せず DB の一意制約で判定するので、同時の登録でも 409 になる
         if isinstance(error.orig, UniqueViolation):
-            raise HTTPException(
-                status.HTTP_409_CONFLICT, "このメールアドレスは登録済みです"
-            ) from error
+            raise ApiError(ErrorCode.EMAIL_ALREADY_REGISTERED) from error
         raise
     session.refresh(user)
     return user
@@ -46,7 +53,10 @@ def register(body: UserCreate, session: SessionDep) -> User:
 
 @router.post(
     "/login",
-    responses={status.HTTP_401_UNAUTHORIZED: {"description": "認証に失敗"}},
+    responses={
+        status.HTTP_401_UNAUTHORIZED: error_response("認証に失敗"),
+        status.HTTP_422_UNPROCESSABLE_CONTENT: invalid_input_response(),
+    },
 )
 def login(
     form: Annotated[OAuth2PasswordRequestForm, Depends()], session: SessionDep
@@ -58,9 +68,5 @@ def login(
     password_hash = user.password_hash if user else DUMMY_PASSWORD_HASH
     password_matches = verify_password(form.password, password_hash)
     if user is None or user.id is None or not password_matches:
-        raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED,
-            "メールアドレスかパスワードが正しくありません",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise ApiError(ErrorCode.INVALID_CREDENTIALS)
     return Token(access_token=create_access_token(user.id))

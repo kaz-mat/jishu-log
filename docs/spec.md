@@ -109,6 +109,43 @@ Jishu の仕様です。実装はこの仕様に沿って進め、変更が必�
 
 API が返す時刻と受け取る時刻は、どちらもタイムゾーン付きの ISO 8601 形式です（返すときは UTC で末尾が `Z`）。画面側で、ユーザーのタイムゾーンに変換して表示します。
 
+### エラーの応答
+
+API が返すエラーには、画面が翻訳に使う `code` と、英語の説明 `detail` を付けます。画面は `detail` の文章ではなく `code` で判別します。`code` は変えず、`detail` の文章は変えることがあります。
+
+```json
+{"code": "category_name_taken", "detail": "A category with this name already exists"}
+```
+
+入力の型の誤り（422）は、どの項目の誤りかが分かるように、`detail` を FastAPI の標準の配列のままにして `code` を付けます。
+
+```json
+{"code": "validation_error", "detail": [{"loc": ["body", "name"], "type": "string_too_short", "msg": "..."}]}
+```
+
+| ステータス | `code` | 場面 |
+| --- | --- | --- |
+| 401 | `not_authenticated` | トークンがない、不正、期限切れ、ユーザーがいない |
+| 401 | `invalid_credentials` | ログインの失敗 |
+| 404 | `category_not_found` | カテゴリがない |
+| 404 | `session_not_found` | 記録がない |
+| 409 | `email_already_registered` | 登録済みのメールアドレス |
+| 409 | `category_name_taken` | 同名のカテゴリがある |
+| 409 | `category_has_sessions` | 記録があるカテゴリの削除 |
+| 409 | `timer_already_running` | 計測中に開始 |
+| 409 | `timer_not_running` | 計測中でないのに停止 |
+| 409 | `session_overlap` | 記録の時間の重なり |
+| 422 | `category_archived` | アーカイブ済みのカテゴリへの記録 |
+| 422 | `end_not_after_start` | 終了が開始以前 |
+| 422 | `session_too_long` | 1件の長さが24時間を超える |
+| 422 | `time_in_future` | 未来の時刻 |
+| 422 | `cannot_resume_session` | 終了した記録を計測中に戻す |
+| 422 | `invalid_period` | `from` が `to` より後 |
+| 422 | `period_too_long` | 集計の期間が366日を超える |
+| 422 | `validation_error` | 入力の型の誤り |
+
+存在しないパス（404）、使えないメソッド（405）、想定外のエラー（500）には `code` を付けません。
+
 ## ルール
 
 ### 認証

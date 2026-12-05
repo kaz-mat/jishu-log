@@ -46,7 +46,10 @@ def test_rejects_wrong_credentials(
 
     assert response.status_code == 401
     # 未登録とパスワード違いを区別できない応答にする
-    assert response.json() == {"detail": "メールアドレスかパスワードが正しくありません"}
+    assert response.json() == {
+        "code": "invalid_credentials",
+        "detail": "Incorrect email or password",
+    }
     assert response.headers["WWW-Authenticate"] == "Bearer"
 
 

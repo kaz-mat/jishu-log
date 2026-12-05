@@ -8,7 +8,7 @@ An app for tracking and reviewing study time by category, such as reading, Engli
 
 The API (`backend/`) is working. The web UI (React and TypeScript) has not been built yet.
 
-Error messages, the descriptions in the API docs and [the specification](docs/spec.md) are written in Japanese.
+Error messages from the API are in English. The descriptions in the API docs and [the specification](docs/spec.md) are written in Japanese.
 
 ## Why I built it
 
@@ -149,6 +149,16 @@ See `/docs` on the running server, or [docs/spec.md](docs/spec.md), for request 
 | Statistics | `GET /stats/summary` | Today's total, period total, daily average and streak |
 | Statistics | `GET /stats/daily` | Totals per day and category |
 | Statistics | `GET /stats/by-category` | Totals and share per category |
+
+## Error responses
+
+Errors carry a `code` that stays stable, so clients can choose their own wording, and a `detail` in English.
+
+```json
+{"code": "category_name_taken", "detail": "A category with this name already exists"}
+```
+
+For input that does not match the expected types (422), `code` is `validation_error` and `detail` is FastAPI's standard list. The codes are listed in [docs/spec.md](docs/spec.md).
 
 ## Design decisions
 

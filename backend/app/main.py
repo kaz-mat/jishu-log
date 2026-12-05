@@ -2,9 +2,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
+from app.errors import register_error_handlers
 from app.routers import auth, categories, sessions, stats, users
 
 app = FastAPI(title="Jishu API")
+register_error_handlers(app)
 # 別のアドレスの画面から、ブラウザで API を呼べるようにする。
 # 認証は Authorization ヘッダーで行うので、Cookie の送信は許可しない
 app.add_middleware(

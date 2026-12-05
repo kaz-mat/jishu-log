@@ -36,7 +36,7 @@ def timezone_names() -> frozenset[str]:
 
 def validate_timezone(value: str) -> str:
     if value not in timezone_names():
-        raise ValueError("存在しないタイムゾーンです")
+        raise ValueError("Unknown time zone")
     return value
 
 
@@ -96,7 +96,7 @@ class CategoryUpdate(BaseModel):
     @classmethod
     def reject_null(cls, value: object) -> object:
         if value is None:
-            raise ValueError("null は指定できません")
+            raise ValueError("null is not allowed")
         return value
 
 
@@ -140,7 +140,7 @@ class StudySessionUpdate(BaseModel):
     @classmethod
     def reject_null(cls, value: object) -> object:
         if value is None:
-            raise ValueError("null は指定できません")
+            raise ValueError("null is not allowed")
         return value
 
 

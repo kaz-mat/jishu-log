@@ -99,7 +99,7 @@ def test_rejects_deleting_category_with_record(
     response = client.delete(f"/categories/{category['id']}", headers=auth_headers)
 
     assert response.status_code == 409
-    assert "アーカイブ" in response.json()["detail"]
+    assert response.json()["code"] == "category_has_sessions"
     assert listed(client, auth_headers) == [category]
 
 
