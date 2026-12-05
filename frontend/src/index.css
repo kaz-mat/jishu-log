@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+
+/* 色は CSS 変数で定義し、data-theme の値で切り替える。
+   data-theme は一部の要素にも付けられる（ログイン画面をライトに固定するため） */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f3f5fa;
+  --panel: #ffffff;
+  --raised: #e9eef6;
+  --line: #d7deea;
+  --fg: #0f172a;
+  --muted: #4d5a72;
+  --accent: #1d5fd1;
+  --on-accent: #ffffff;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0e131f;
+  --panel: #141b2d;
+  --raised: #1e2638;
+  --line: #273046;
+  --fg: #f1f5f9;
+  --muted: #9aa8bf;
+  --accent: #5b9cf8;
+  --on-accent: #0b1220;
+}
+
+/* CSS 変数を、bg-panel や text-muted のようなクラス名で使えるようにする */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+}
+
+@layer base {
+  body {
+    @apply bg-bg text-fg tabular-nums antialiased;
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
