@@ -3,6 +3,8 @@
 from enum import StrEnum
 
 from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 
@@ -26,6 +28,8 @@ class ErrorCode(StrEnum):
     CANNOT_RESUME_SESSION = "cannot_resume_session"
     INVALID_PERIOD = "invalid_period"
     PERIOD_TOO_LONG = "period_too_long"
+    # 入力の型の誤り。detail が配列になるので、ERRORS には入れない
+    VALIDATION_ERROR = "validation_error"
 
 
 # コードごとのステータスと説明
@@ -112,4 +116,17 @@ def register_error_handlers(app: FastAPI) -> None:
             {"code": error.code, "detail": error.detail},
             status_code=error.status_code,
             headers=error.headers,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    def handle_validation_error(
+        request: Request, error: RequestValidationError
+    ) -> JSONResponse:
+        # detail は FastAPI の標準の形のままにして、code を付ける
+        return JSONResponse(
+            {
+                "code": ErrorCode.VALIDATION_ERROR,
+                "detail": jsonable_encoder(error.errors()),
+            },
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         )

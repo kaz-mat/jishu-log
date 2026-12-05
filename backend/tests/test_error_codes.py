@@ -184,3 +184,72 @@ def test_invalid_period(
     client: TestClient, auth_headers: Headers, path: str, code: str
 ) -> None:
     assert_error(client.get(path, headers=auth_headers), 422, code)
+
+
+def assert_validation_error(response: Any) -> list[dict[str, Any]]:
+    assert response.status_code == 422
+    body = response.json()
+    assert set(body) == {"code", "detail"}
+    assert body["code"] == "validation_error"
+    # どの項目の誤りかが分かる、FastAPI の標準の配列
+    assert all({"loc", "type", "msg"} <= set(item) for item in body["detail"])
+    return body["detail"]
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body", "loc"),
+    [
+        ("post", "/categories", {"name": ""}, ["body", "name"]),
+        ("get", "/sessions?from=yesterday", None, ["query", "from"]),
+        ("delete", "/sessions/abc", None, ["path", "record_id"]),
+    ],
+)
+def test_validation_error(
+    client: TestClient,
+    auth_headers: Headers,
+    method: str,
+    path: str,
+    body: dict[str, Any] | None,
+    loc: list[str],
+) -> None:
+    response = client.request(method, path, json=body, headers=auth_headers)
+
+    [item] = assert_validation_error(response)
+    assert item["loc"] == loc
+
+
+def test_validation_error_on_login_form(client: TestClient) -> None:
+    assert_validation_error(client.post("/auth/login", data={"username": EMAIL}))
+
+
+def test_validation_error_on_broken_json(client: TestClient) -> None:
+    headers = {"Content-Type": "application/json"}
+
+    response = client.post("/auth/register", content="{", headers=headers)
+
+    assert_validation_error(response)
+
+
+@pytest.mark.parametrize(
+    ("path", "body", "message"),
+    [
+        ("/users/me", {"timezone": "Asia/Nowhere"}, "Unknown time zone"),
+        ("/categories/{category_id}", {"name": None}, "null is not allowed"),
+        ("/sessions/1", {"started_at": None}, "null is not allowed"),
+    ],
+)
+def test_validation_message_in_english(
+    client: TestClient,
+    auth_headers: Headers,
+    category_id: int,
+    path: str,
+    body: dict[str, Any],
+    message: str,
+) -> None:
+    # カテゴリの修正は、入力より先に存在を確認するので、実在する id を使う
+    url = path.format(category_id=category_id)
+
+    response = client.patch(url, json=body, headers=auth_headers)
+
+    [item] = assert_validation_error(response)
+    assert item["msg"] == f"Value error, {message}"
