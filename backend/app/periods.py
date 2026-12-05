@@ -2,10 +2,10 @@
 
 from datetime import date
 
-from fastapi import HTTPException, status
 from sqlalchemy import Cast, Date, DateTime, cast, func, literal
 from sqlmodel import Session, col, select
 
+from app.errors import ApiError, ErrorCode
 from app.models import StudySession, utc_now
 
 # from、to を省略したときの日数
@@ -40,7 +40,5 @@ def resolve_period(
     else:
         first = date_from
     if first > last:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "from は to 以前の日付にしてください"
-        )
+        raise ApiError(ErrorCode.INVALID_PERIOD)
     return first, last

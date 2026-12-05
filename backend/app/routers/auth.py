@@ -1,12 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from fastapi.security import OAuth2PasswordRequestForm
 from psycopg.errors import UniqueViolation
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
 from app.dependencies import SessionDep
+from app.errors import ApiError, ErrorCode
 from app.models import User
 from app.schemas import Token, UserCreate, UserPublic
 from app.security import create_access_token, hash_password, verify_password
@@ -36,9 +37,7 @@ def register(body: UserCreate, session: SessionDep) -> User:
         session.rollback()
         # 事前に検索せず DB の一意制約で判定するので、同時の登録でも 409 になる
         if isinstance(error.orig, UniqueViolation):
-            raise HTTPException(
-                status.HTTP_409_CONFLICT, "このメールアドレスは登録済みです"
-            ) from error
+            raise ApiError(ErrorCode.EMAIL_ALREADY_REGISTERED) from error
         raise
     session.refresh(user)
     return user
@@ -58,9 +57,5 @@ def login(
     password_hash = user.password_hash if user else DUMMY_PASSWORD_HASH
     password_matches = verify_password(form.password, password_hash)
     if user is None or user.id is None or not password_matches:
-        raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED,
-            "メールアドレスかパスワードが正しくありません",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise ApiError(ErrorCode.INVALID_CREDENTIALS)
     return Token(access_token=create_access_token(user.id))

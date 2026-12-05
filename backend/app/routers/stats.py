@@ -3,9 +3,10 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 
 from app.dependencies import CurrentUser, SessionDep
+from app.errors import ApiError, ErrorCode
 from app.periods import resolve_period, today_in
 from app.schemas import (
     CategoryMinutes,
@@ -53,10 +54,7 @@ def get_period(
     """集計する期間の、最初と最後の日を返す。"""
     first, last = resolve_period(date_from, date_to, today)
     if (last - first).days + 1 > MAX_RANGE_DAYS:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            f"期間は{MAX_RANGE_DAYS}日までです",
-        )
+        raise ApiError(ErrorCode.PERIOD_TOO_LONG)
     return first, last
 
 

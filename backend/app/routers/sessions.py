@@ -2,12 +2,13 @@ from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Query, status
 from psycopg.errors import ExclusionViolation, UniqueViolation
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, or_, select
 
 from app.dependencies import CurrentUser, SessionDep
+from app.errors import ApiError, ErrorCode
 from app.models import Category, StudySession, User, utc_now
 from app.periods import local_start_date, resolve_period, today_in
 from app.routers.categories import MAX_ID, get_own_category
@@ -51,23 +52,11 @@ def get_own_record(
             statement = statement.with_for_update()
         record = session.exec(statement).first()
     if record is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "記録がありません")
+        raise ApiError(ErrorCode.SESSION_NOT_FOUND)
     return record
 
 
-def already_running() -> HTTPException:
-    return HTTPException(status.HTTP_409_CONFLICT, "すでに計測中です")
-
-
 MAX_DURATION = timedelta(hours=24)
-
-
-def unprocessable(detail: str) -> HTTPException:
-    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
-
-
-def overlapping() -> HTTPException:
-    return HTTPException(status.HTTP_409_CONFLICT, "ほかの記録と時間が重なります")
 
 
 def save_record(session: Session, record: StudySession) -> StudySession:
@@ -78,9 +67,9 @@ def save_record(session: Session, record: StudySession) -> StudySession:
     except IntegrityError as error:
         session.rollback()
         if isinstance(error.orig, UniqueViolation):
-            raise already_running() from error
+            raise ApiError(ErrorCode.TIMER_ALREADY_RUNNING) from error
         if isinstance(error.orig, ExclusionViolation):
-            raise overlapping() from error
+            raise ApiError(ErrorCode.SESSION_OVERLAP) from error
         raise
     session.refresh(record)
     return record
@@ -92,7 +81,7 @@ def get_usable_category(
     """記録に使えるカテゴリを返す。他人のものは 404、アーカイブ済みは 422。"""
     category = get_own_category(category_id, current_user, session)
     if category.is_archived:
-        raise unprocessable("アーカイブ済みのカテゴリには記録できません")
+        raise ApiError(ErrorCode.CATEGORY_ARCHIVED)
     return category
 
 
@@ -100,14 +89,14 @@ def check_period(started_at: datetime, ended_at: datetime | None) -> None:
     """手動で指定した開始と終了を確認する。ended_at が None なら計測中。"""
     if ended_at is None:
         if started_at > utc_now():
-            raise unprocessable("未来の時刻は登録できません")
+            raise ApiError(ErrorCode.TIME_IN_FUTURE)
         return
     if ended_at <= started_at:
-        raise unprocessable("終了は開始より後にしてください")
+        raise ApiError(ErrorCode.END_NOT_AFTER_START)
     if ended_at - started_at > MAX_DURATION:
-        raise unprocessable("1件の長さは24時間までです")
+        raise ApiError(ErrorCode.SESSION_TOO_LONG)
     if ended_at > utc_now():
-        raise unprocessable("未来の時刻は登録できません")
+        raise ApiError(ErrorCode.TIME_IN_FUTURE)
 
 
 def check_overlap(
@@ -133,7 +122,7 @@ def check_overlap(
     if exclude_id is not None:
         statement = statement.where(StudySession.id != exclude_id)
     if session.exec(statement).first():
-        raise overlapping()
+        raise ApiError(ErrorCode.SESSION_OVERLAP)
 
 
 @router.get(
@@ -184,7 +173,7 @@ def start_timer(
     assert current_user.id is not None
     get_usable_category(body.category_id, current_user, session)
     if find_running(session, current_user.id):
-        raise already_running()
+        raise ApiError(ErrorCode.TIMER_ALREADY_RUNNING)
 
     record = StudySession(
         user_id=current_user.id,
@@ -214,7 +203,7 @@ def stop_timer(
     # 同時に停止が来ても、後の方は待たされて「計測中なし」になる
     record = find_running(session, current_user.id, for_update=True)
     if record is None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "計測中の記録がありません")
+        raise ApiError(ErrorCode.TIMER_NOT_RUNNING)
     record.ended_at = utc_now()
     # note を送っていない場合は、元のメモを残す
     if body and "note" in body.model_fields_set:
@@ -274,7 +263,7 @@ def update_record(
     changes = body.model_dump(exclude_unset=True)
 
     if "ended_at" in changes and body.ended_at is None and record.ended_at:
-        raise unprocessable("終了した記録は計測中に戻せません")
+        raise ApiError(ErrorCode.CANNOT_RESUME_SESSION)
     # 元のカテゴリのままなら、アーカイブ済みでも修正できる
     if body.category_id is not None and body.category_id != record.category_id:
         get_usable_category(body.category_id, current_user, session)
