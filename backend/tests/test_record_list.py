@@ -5,8 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
+from app import periods
 from app.models import StudySession
-from app.routers import sessions
 
 Headers = dict[str, str]
 
@@ -31,7 +31,7 @@ def category_id(client: TestClient, auth_headers: Headers) -> int:
 @pytest.fixture
 def freeze_now(monkeypatch: pytest.MonkeyPatch) -> None:
     """「今日」がテストを実行する日で変わらないように、現在時刻を固定する。"""
-    monkeypatch.setattr(sessions, "utc_now", lambda: NOW)
+    monkeypatch.setattr(periods, "utc_now", lambda: NOW)
 
 
 def add_record(
@@ -297,3 +297,29 @@ def test_judges_date_the_same_way_as_stats(
     # どちらの日になるかはデータの版で変わるので、2つの API が一致することを確認する
     assert len(counted) == 1
     assert listed == counted
+
+
+@pytest.mark.parametrize(
+    ("timezone", "now"),
+    [
+        # タイムゾーンのデータの版によって、今日の日付が違うことがある地域と時刻
+        ("America/Winnipeg", "2026-11-15T05:30:00"),
+        ("America/Havana", "2026-11-15T04:30:00"),
+    ],
+)
+def test_includes_record_started_now_by_default(
+    client: TestClient,
+    session: Session,
+    user: dict[str, Any],
+    auth_headers: Headers,
+    category_id: int,
+    monkeypatch: pytest.MonkeyPatch,
+    timezone: str,
+    now: str,
+) -> None:
+    client.patch("/users/me", json={"timezone": timezone}, headers=auth_headers)
+    monkeypatch.setattr(periods, "utc_now", lambda: utc(now))
+    record_id = add_record(session, user["id"], category_id, now, running=True)
+
+    # 期間を省略すると今日が最後の日になるので、今始めた記録は必ず含まれる
+    assert list_ids(client, auth_headers) == [record_id]

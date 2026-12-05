@@ -5,8 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
+from app import periods
 from app.models import StudySession
-from app.routers import stats
 
 Headers = dict[str, str]
 
@@ -29,7 +29,7 @@ def category_id(client: TestClient, auth_headers: Headers) -> int:
 @pytest.fixture
 def freeze_now(monkeypatch: pytest.MonkeyPatch) -> None:
     """「今日」がテストを実行する日で変わらないように、現在時刻を固定する。"""
-    monkeypatch.setattr(stats, "utc_now", lambda: NOW)
+    monkeypatch.setattr(periods, "utc_now", lambda: NOW)
 
 
 def add_record(

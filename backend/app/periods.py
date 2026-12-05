@@ -3,10 +3,10 @@
 from datetime import date
 
 from fastapi import HTTPException, status
-from sqlalchemy import Cast, Date, cast, func
-from sqlmodel import col
+from sqlalchemy import Cast, Date, DateTime, cast, func, literal
+from sqlmodel import Session, col, select
 
-from app.models import StudySession
+from app.models import StudySession, utc_now
 
 # from、to を省略したときの日数
 DEFAULT_DAYS = 7
@@ -20,6 +20,13 @@ def local_start_date(timezone_name: str) -> Cast[date]:
     # timezone(zone, t) は t AT TIME ZONE zone と同じで、その地域の日時になる
     local_start = func.timezone(timezone_name, col(StudySession.started_at))
     return cast(local_start, Date)
+
+
+def today_in(session: Session, timezone_name: str) -> date:
+    """その地域の今日を、記録の日付と同じく PostgreSQL の変換で求める。"""
+    # 型を指定しないと、タイムゾーンのない時刻として渡ってしまう
+    now = literal(utc_now(), DateTime(timezone=True))
+    return session.exec(select(cast(func.timezone(timezone_name, now), Date))).one()
 
 
 def resolve_period(

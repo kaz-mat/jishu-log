@@ -1,7 +1,6 @@
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from typing import Annotated
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query, status
 from psycopg.errors import ExclusionViolation, UniqueViolation
@@ -10,7 +9,7 @@ from sqlmodel import Session, col, or_, select
 
 from app.dependencies import CurrentUser, SessionDep
 from app.models import Category, StudySession, User, utc_now
-from app.periods import local_start_date, resolve_period
+from app.periods import local_start_date, resolve_period, today_in
 from app.routers.categories import MAX_ID, get_own_category
 from app.schemas import (
     StudySessionCreate,
@@ -154,7 +153,7 @@ def list_records(
     category_id: int | None = None,
 ) -> Sequence[StudySession]:
     """開始した日が期間に入る記録を、新しい順に返す。"""
-    today = utc_now().astimezone(ZoneInfo(current_user.timezone)).date()
+    today = today_in(session, current_user.timezone)
     first, last = resolve_period(date_from, date_to, today)
 
     statement = select(StudySession).where(

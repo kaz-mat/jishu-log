@@ -1,13 +1,11 @@
 from collections import defaultdict
 from datetime import date, timedelta
 from typing import Annotated
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.dependencies import CurrentUser, SessionDep
-from app.models import utc_now
-from app.periods import resolve_period
+from app.periods import resolve_period, today_in
 from app.schemas import CategoryMinutes, DailyStats, DayStats
 from app.stats import CategoryTotal, daily_totals, to_minutes
 
@@ -26,11 +24,12 @@ MAX_RANGE_DAYS = 366
 
 def get_period(
     current_user: CurrentUser,
+    session: SessionDep,
     date_from: Annotated[date | None, Query(alias="from")] = None,
     date_to: Annotated[date | None, Query(alias="to")] = None,
 ) -> tuple[date, date]:
     """集計する期間の、最初と最後の日を返す。"""
-    today = utc_now().astimezone(ZoneInfo(current_user.timezone)).date()
+    today = today_in(session, current_user.timezone)
     first, last = resolve_period(date_from, date_to, today)
     if (last - first).days + 1 > MAX_RANGE_DAYS:
         raise HTTPException(
