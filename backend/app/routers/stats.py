@@ -1,12 +1,19 @@
 from collections import defaultdict
 from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.dependencies import CurrentUser, SessionDep
 from app.periods import resolve_period, today_in
-from app.schemas import CategoryMinutes, DailyStats, DayStats
+from app.schemas import (
+    CategoryMinutes,
+    CategoryShare,
+    CategoryStats,
+    DailyStats,
+    DayStats,
+)
 from app.stats import CategoryTotal, daily_totals, to_minutes
 
 router = APIRouter(
@@ -77,3 +84,43 @@ def read_daily(
 
     days = (first + timedelta(days=n) for n in range((last - first).days + 1))
     return DailyStats(days=[build_day(day, by_day[day]) for day in days])
+
+
+def to_ratio(seconds: Decimal, total: Decimal) -> float:
+    """全体に対する割合を、小数第3位を四捨五入して返す。"""
+    return float((seconds / total).quantize(Decimal("0.01"), ROUND_HALF_UP))
+
+
+@router.get("/by-category", response_model=CategoryStats)
+def read_by_category(
+    period: Period, current_user: CurrentUser, session: SessionDep
+) -> CategoryStats:
+    """期間のカテゴリ別の合計と割合を、多い順に返す。"""
+    assert current_user.id is not None
+    totals = daily_totals(session, current_user.id, current_user.timezone, *period)
+    total_seconds = sum((total.seconds for total in totals), Decimal(0))
+
+    # 日ごとの合計を、カテゴリごとにまとめ直す
+    grouped: defaultdict[int, list[CategoryTotal]] = defaultdict(list)
+    for total in totals:
+        grouped[total.category_id].append(total)
+    sums = [
+        (sum((total.seconds for total in days), Decimal(0)), days[0])
+        for days in grouped.values()
+    ]
+    # 多い順。同じなら、カテゴリの登録順
+    sums.sort(key=lambda item: (-item[0], item[1].category_id))
+
+    categories = [
+        CategoryShare(
+            category_id=category.category_id,
+            name=category.name,
+            color=category.color,
+            minutes=to_minutes(seconds),
+            ratio=to_ratio(seconds, total_seconds),
+        )
+        for seconds, category in sums
+        # 1分未満のカテゴリは内訳に出さない
+        if to_minutes(seconds) > 0
+    ]
+    return CategoryStats(total_minutes=to_minutes(total_seconds), categories=categories)

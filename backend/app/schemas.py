@@ -173,3 +173,12 @@ class DayStats(BaseModel):
 
 class DailyStats(BaseModel):
     days: list[DayStats]
+
+
+class CategoryShare(CategoryMinutes):
+    ratio: float
+
+
+class CategoryStats(BaseModel):
+    total_minutes: int
+    categories: list[CategoryShare]
