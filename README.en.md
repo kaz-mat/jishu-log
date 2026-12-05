@@ -10,6 +10,11 @@ The API (`backend/`) is working. The web UI (React and TypeScript) has not been 
 
 Error messages, the descriptions in the API docs and [the specification](docs/spec.md) are written in Japanese.
 
+## Why I built it
+
+- To relearn Python, FastAPI, PostgreSQL and GitHub Actions and put them into practice
+- I study several subjects every day, such as reading, English and programming, and wanted an app to record each of them
+
 ## Features
 
 - Sign-up and login (JWT), with a time zone setting for each user
@@ -144,6 +149,44 @@ See `/docs` on the running server, or [docs/spec.md](docs/spec.md), for request 
 | Statistics | `GET /stats/summary` | Today's total, period total, daily average and streak |
 | Statistics | `GET /stats/daily` | Totals per day and category |
 | Statistics | `GET /stats/by-category` | Totals and share per category |
+
+## Design decisions
+
+### The timer lives on the server
+
+The start time is stored in the database, and `ended_at` stays empty until the session is stopped. Closing the browser does not lose the timer, and it can be checked or stopped from another device.
+
+### Important rules are enforced by both the API and the database
+
+| Rule | API | Database |
+| --- | --- | --- |
+| One running timer per user | Checked before starting | Partial unique index (only rows with an empty `ended_at`) |
+| Sessions do not overlap | Checked before adding or editing | Exclusion constraint (`btree_gist`, `tstzrange`) |
+
+The API checks exist to return clear errors. Concurrent requests can both pass them, so the database constraints have the final say, and the API returns 409.
+
+### Times are stored in UTC and aggregated in the user's time zone
+
+Stored values are UTC, and a day starts at midnight in each user's time zone. Statistics convert with PostgreSQL's `AT TIME ZONE`, which also handles days of 23 or 25 hours around daylight saving time. After a time zone change, past sessions are aggregated in the new zone.
+
+During implementation I found time zone names that PostgreSQL and Python convert differently, and handled them as follows:
+
+- `CET`, `EET`, `MET` and `WET` are rejected, because PostgreSQL reads them as abbreviations and ignores daylight saving time
+- The two can carry different versions of the time zone data, which shifts results in some regions, so the session list, the statistics and "today" are all determined by PostgreSQL
+
+### Left out at the current scale
+
+- The session list is filtered by period, so it has no pagination
+- The study streak aggregates all sessions up to today on every request. This will be revisited if the data grows significantly
+
+## How it is built
+
+I treat myself as the customer and work from problem to requirements to implementation. Next, I will use the app daily and improve what I notice.
+
+- I decide the API specification and keep it in [docs/spec.md](docs/spec.md), updating that file before changing behaviour
+- I use Claude Code in development, checking its plans and diffs as I go, and I review all of the code
+- Work is split into GitHub issues, and each pull request comes with tests and is merged after CI passes
+- The web UI will be generated with AI and reviewed by me
 
 ## Tests and checks
 
