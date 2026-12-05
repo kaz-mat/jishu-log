@@ -104,7 +104,13 @@ def test_ignores_other_fields(
 
 @pytest.mark.parametrize(
     "body",
-    [{"timezone": "Asia/Nowhere"}, {"timezone": "asia/tokyo"}, {"timezone": None}, {}],
+    [
+        {"timezone": "Asia/Nowhere"},
+        {"timezone": "asia/tokyo"},
+        {"timezone": "CET"},
+        {"timezone": None},
+        {},
+    ],
 )
 def test_rejects_invalid_timezone(
     client: TestClient, token: str, body: dict[str, str | None]

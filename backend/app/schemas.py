@@ -1,6 +1,6 @@
 """API のリクエストとレスポンスの型。"""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from functools import lru_cache
 from typing import Annotated
 from zoneinfo import available_timezones
@@ -17,11 +17,21 @@ from pydantic import (
 
 from app.models import DEFAULT_CATEGORY_COLOR
 
+# 受け付けないタイムゾーン名
+EXCLUDED_TIMEZONES = {
+    # OS によって一覧に含まれるが、IANA の地域名ではない
+    "localtime",
+    # PostgreSQL では略称として扱われ、夏時間が反映されない
+    "CET",
+    "EET",
+    "MET",
+    "WET",
+}
+
 
 @lru_cache
 def timezone_names() -> frozenset[str]:
-    # localtime は OS によって一覧に含まれるが、IANA の地域名ではない
-    return frozenset(available_timezones() - {"localtime"})
+    return frozenset(available_timezones() - EXCLUDED_TIMEZONES)
 
 
 def validate_timezone(value: str) -> str:
@@ -142,3 +152,48 @@ class StudySessionPublic(BaseModel):
     note: str | None
     created_at: UtcDatetime
     updated_at: UtcDatetime
+
+
+class CategoryMinutes(BaseModel):
+    category_id: int
+    name: str
+    color: str
+    minutes: int
+
+
+# 項目名の date が型の date と重なるので、型に別の名前を付ける
+CalendarDate = date
+
+
+class DayStats(BaseModel):
+    date: CalendarDate
+    total_minutes: int
+    by_category: list[CategoryMinutes]
+
+
+class DailyStats(BaseModel):
+    days: list[DayStats]
+
+
+class CategoryShare(CategoryMinutes):
+    ratio: float
+
+
+class CategoryStats(BaseModel):
+    total_minutes: int
+    categories: list[CategoryShare]
+
+
+class StatsRange(BaseModel):
+    # from は Python の予約語なので、応答の項目名だけを from にする
+    date_from: date = Field(serialization_alias="from")
+    date_to: date = Field(serialization_alias="to")
+    days: int
+
+
+class SummaryStats(BaseModel):
+    range: StatsRange
+    today_minutes: int
+    range_total_minutes: int
+    daily_average_minutes: int
+    streak_days: int
