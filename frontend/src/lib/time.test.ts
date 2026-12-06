@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   elapsedSeconds,
+  formatAxisTick,
   formatClock,
   formatMinutes,
   localDate,
@@ -41,6 +42,18 @@ describe('formatMinutes', () => {
     [191, '3h 11m'],
   ])('%i 分は %s', (minutes, expected) => {
     expect(formatMinutes(minutes)).toBe(expected)
+  })
+})
+
+describe('formatAxisTick', () => {
+  it.each([
+    [0, '0'],
+    [30, '30m'],
+    [60, '1h'],
+    [90, '1h30m'],
+    [480, '8h'],
+  ])('%i 分は %s', (minutes, expected) => {
+    expect(formatAxisTick(minutes)).toBe(expected)
   })
 })
 

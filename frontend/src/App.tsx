@@ -33,7 +33,13 @@ const router = createBrowserRouter([
         children: [
           // 最初に開くのは計測画面
           { index: true, element: <TimerPage /> },
-          { path: 'dashboard', element: <PlaceholderPage page="dashboard" /> },
+          // Recharts が大きいので、ダッシュボードを開いたときに読み込む
+          {
+            path: 'dashboard',
+            lazy: async () => ({
+              Component: (await import('./pages/DashboardPage.tsx')).default,
+            }),
+          },
           { path: 'records', element: <PlaceholderPage page="records" /> },
           { path: 'categories', element: <CategoriesPage /> },
           { path: 'settings', element: <SettingsPage /> },

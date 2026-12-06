@@ -53,3 +53,11 @@ export function runningMinutesToday(
   if (localDate(startedAt, timezone) !== today) return 0
   return Math.floor(elapsedSeconds(startedAt, nowMs) / 60)
 }
+
+/** グラフの縦軸の目盛り用の短い表示。0、30m、1h、1h30m。 */
+export function formatAxisTick(minutes: number): string {
+  if (minutes === 0) return '0'
+  if (minutes < 60) return `${minutes}m`
+  const rest = minutes % 60
+  return rest === 0 ? `${minutes / 60}h` : `${Math.floor(minutes / 60)}h${rest}m`
+}
