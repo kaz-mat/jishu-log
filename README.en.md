@@ -179,6 +179,8 @@ The API checks exist to return clear errors. Concurrent requests can both pass t
 
 Stored values are UTC, and a day starts at midnight in each user's time zone. Statistics convert with PostgreSQL's `AT TIME ZONE`, which also handles days of 23 or 25 hours around daylight saving time. After a time zone change, past sessions are aggregated in the new zone.
 
+A session that crosses midnight is split at midnight in the user's time zone, and each part counts toward its own day (23:30 to 00:30 next day counts 30 minutes for the first day and 30 minutes for the next). I considered counting the whole session on its start date, but a forgotten timer or a long session would pile onto one day and push a daily total past 24 hours, so I split it. The session list, however, filters by start date, so the same session can appear under a different date there than in the statistics.
+
 During implementation I found time zone names that PostgreSQL and Python convert differently, and handled them as follows:
 
 - `CET`, `EET`, `MET` and `WET` are rejected, because PostgreSQL reads them as abbreviations and ignores daylight saving time
