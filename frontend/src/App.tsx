@@ -8,6 +8,7 @@ import AuthPage from './pages/AuthPage.tsx'
 import CategoriesPage from './pages/CategoriesPage.tsx'
 import PlaceholderPage from './pages/PlaceholderPage.tsx'
 import SettingsPage from './pages/SettingsPage.tsx'
+import TimerPage from './pages/TimerPage.tsx'
 
 const router = createBrowserRouter([
   {
@@ -31,7 +32,7 @@ const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           // 最初に開くのは計測画面
-          { index: true, element: <PlaceholderPage page="timer" /> },
+          { index: true, element: <TimerPage /> },
           { path: 'dashboard', element: <PlaceholderPage page="dashboard" /> },
           { path: 'records', element: <PlaceholderPage page="records" /> },
           { path: 'categories', element: <CategoriesPage /> },

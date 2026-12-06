@@ -47,7 +47,23 @@ export const ja = {
     loading: '読み込み中…',
     empty: 'カテゴリがありません。上のフォームから追加してください。',
   },
+  timer: {
+    idle: 'カテゴリを選んで開始',
+    running: '計測中（開始 {{time}}）',
+    memo: 'メモ（学んだこと）',
+    start: '開始する',
+    stop: '停止する',
+    todayTotal: '今日の合計',
+    streak: '連続学習',
+    // 英語と形をそろえるために _one も書く（日本語は単数と複数を区別しない）
+    streakDays_one: '{{count}}日',
+    streakDays_other: '{{count}}日',
+    noCategories: '計測するカテゴリがありません。',
+    addCategory: 'カテゴリを追加する',
+    loading: '読み込み中…',
+  },
   validation: {
+    noteLength: 'メモは1,000文字までです。',
     nameRequired: '名前を入力してください。',
     nameLength: '名前は50文字までです。',
     descriptionLength: '説明は1,000文字までです。',
