@@ -120,6 +120,40 @@ def test_counts_streak_by_date_in_user_timezone(
     assert summary(client, auth_headers)["streak_days"] == 1
 
 
+def test_counts_part_of_record_after_midnight_as_today(
+    client: TestClient,
+    session: Session,
+    user: dict[str, Any],
+    auth_headers: Headers,
+    category_id: int,
+) -> None:
+    # 日本の 12/1 23:30 から 12/2 0:30 まで。今日（12/2）の分は30分
+    add_record(session, user["id"], category_id, "2026-12-01T14:30:00")
+
+    body = summary(client, auth_headers)
+
+    assert body["today_minutes"] == 30
+    assert body["range_total_minutes"] == 60
+    assert body["streak_days"] == 2
+
+
+def test_counts_each_day_of_long_record_as_studied(
+    client: TestClient,
+    session: Session,
+    user: dict[str, Any],
+    auth_headers: Headers,
+    category_id: int,
+) -> None:
+    # 日本の 11/29 21:00 から 12/1 3:00 まで（30時間）。3日にまたがる
+    add_record(session, user["id"], category_id, "2026-11-29T12:00:00", 30 * 3600)
+
+    body = summary(client, auth_headers)
+
+    # 12/2（今日）はまだでも、12/1 まで続いている
+    assert body["streak_days"] == 3
+    assert body["range_total_minutes"] == 30 * 60
+
+
 def test_excludes_running_record(
     client: TestClient,
     session: Session,

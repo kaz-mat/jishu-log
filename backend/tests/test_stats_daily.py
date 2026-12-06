@@ -97,21 +97,94 @@ def test_returns_totals_by_day_and_category(
     ]
 
 
-def test_counts_record_on_start_date_in_tokyo(
+def test_splits_record_at_midnight_in_tokyo(
     client: TestClient,
     session: Session,
     user: dict[str, Any],
     auth_headers: Headers,
     category_id: int,
 ) -> None:
-    # 日本の 11/30 23:30 から 12/1 0:30 まで。開始した 11/30 の分になる
+    # 日本の 11/30 23:30 から 12/1 0:30 まで。0時で分けて、30分ずつ数える
     add_record(session, user["id"], category_id, "2026-11-30T14:30:00")
-    # 日本の 12/2 0:00 ちょうど
+    # 日本の 12/2 0:00 ちょうどに始まる記録は、12/1 に入らない
     add_record(session, user["id"], category_id, "2026-12-01T15:00:00", 600)
 
     days = daily(client, auth_headers, "2026-11-30", "2026-12-02")
 
-    assert totals(days) == {"2026-11-30": 60, "2026-12-01": 0, "2026-12-02": 10}
+    assert totals(days) == {"2026-11-30": 30, "2026-12-01": 30, "2026-12-02": 10}
+
+
+def test_does_not_count_record_ending_exactly_at_midnight_on_next_day(
+    client: TestClient,
+    session: Session,
+    user: dict[str, Any],
+    auth_headers: Headers,
+    category_id: int,
+) -> None:
+    # 日本の 12/1 23:00 から 12/2 0:00 ちょうどまで
+    add_record(session, user["id"], category_id, "2026-12-01T14:00:00")
+
+    days = daily(client, auth_headers, "2026-12-01", "2026-12-02")
+
+    assert totals(days) == {"2026-12-01": 60, "2026-12-02": 0}
+
+
+def test_splits_long_record_over_many_days(
+    client: TestClient,
+    session: Session,
+    user: dict[str, Any],
+    auth_headers: Headers,
+    category_id: int,
+) -> None:
+    # 日本の 11/29 20:00 から 12/2 4:00 まで（56時間）。止め忘れを想定
+    add_record(session, user["id"], category_id, "2026-11-29T11:00:00", 56 * 3600)
+
+    days = daily(client, auth_headers, "2026-11-29", "2026-12-02")
+
+    assert totals(days) == {
+        "2026-11-29": 4 * 60,
+        "2026-11-30": 24 * 60,
+        "2026-12-01": 24 * 60,
+        "2026-12-02": 4 * 60,
+    }
+
+
+def test_counts_part_of_record_that_started_before_period(
+    client: TestClient,
+    session: Session,
+    user: dict[str, Any],
+    auth_headers: Headers,
+    category_id: int,
+) -> None:
+    # 日本の 11/30 23:30 から 12/1 0:30 まで。期間は 12/1 だけ
+    add_record(session, user["id"], category_id, "2026-11-30T14:30:00")
+
+    days = daily(client, auth_headers, "2026-12-01", "2026-12-01")
+
+    assert totals(days) == {"2026-12-01": 30}
+
+
+def test_splits_by_category(
+    client: TestClient,
+    session: Session,
+    user: dict[str, Any],
+    auth_headers: Headers,
+    category_id: int,
+) -> None:
+    economics_id = create_category(client, auth_headers, "Economics", "#A78BFA")
+    # 日本の 11/30 23:00 から 12/1 1:00 まで（Economics）と、12/1 1:00 から1時間（Statistics）
+    add_record(session, user["id"], economics_id, "2026-11-30T14:00:00", 2 * 3600)
+    add_record(session, user["id"], category_id, "2026-11-30T16:00:00")
+
+    [first, second] = daily(client, auth_headers, "2026-11-30", "2026-12-01")
+
+    assert [(c["category_id"], c["minutes"]) for c in first["by_category"]] == [
+        (economics_id, 60)
+    ]
+    assert [(c["category_id"], c["minutes"]) for c in second["by_category"]] == [
+        (category_id, 60),
+        (economics_id, 60),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -151,6 +224,42 @@ def test_splits_days_across_dst(
     days = daily(client, auth_headers, day, day)
 
     assert totals(days) == {day: 6}
+
+
+@pytest.mark.parametrize(
+    ("day", "start", "end", "minutes"),
+    [
+        # 夏時間が始まる日は23時間、終わる日は25時間
+        ("2026-03-08", "2026-03-08T05:00:00", "2026-03-09T04:00:00", 23 * 60),
+        ("2026-11-01", "2026-11-01T04:00:00", "2026-11-02T05:00:00", 25 * 60),
+    ],
+)
+def test_total_of_day_covered_by_records_across_dst_is_length_of_day(
+    client: TestClient,
+    session: Session,
+    user: dict[str, Any],
+    auth_headers: Headers,
+    category_id: int,
+    day: str,
+    start: str,
+    end: str,
+    minutes: int,
+) -> None:
+    body = {"timezone": "America/New_York"}
+    client.patch("/users/me", json=body, headers=auth_headers)
+    first = datetime.fromisoformat(start)
+    last = datetime.fromisoformat(end)
+    # 前日の夜から翌日の朝まで、2件の記録で途切れなくつなぐ
+    middle = first + timedelta(hours=12)
+    before = first - timedelta(hours=2)
+    after = last + timedelta(hours=2)
+    for started_at, ended_at in [(before, middle), (middle, after)]:
+        seconds = int((ended_at - started_at).total_seconds())
+        add_record(session, user["id"], category_id, started_at.isoformat(), seconds)
+
+    days = daily(client, auth_headers, day, day)
+
+    assert totals(days) == {day: minutes}
 
 
 def test_recalculates_after_timezone_change(

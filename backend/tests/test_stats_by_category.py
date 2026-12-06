@@ -140,6 +140,22 @@ def test_counts_only_finished_records_in_period(
     assert by_category(client, auth_headers)["total_minutes"] == 10
 
 
+def test_counts_only_part_of_record_inside_period(
+    client: TestClient,
+    session: Session,
+    user: dict[str, Any],
+    auth_headers: Headers,
+    category_id: int,
+) -> None:
+    # 日本の 11/25 23:00 から 11/26 1:00 まで。期間（11/26 から）に入るのは1時間
+    add_record(session, user["id"], category_id, "2026-11-25T14:00:00", 2 * 3600)
+
+    body = by_category(client, auth_headers)
+
+    assert body["total_minutes"] == 60
+    assert [(c["minutes"], c["ratio"]) for c in body["categories"]] == [(60, 1.0)]
+
+
 def test_returns_empty_result_without_records_of_own(
     client: TestClient,
     session: Session,

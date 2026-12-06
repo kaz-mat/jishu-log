@@ -5,11 +5,10 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func
+from sqlalchemy import Date, DateTime, Numeric, cast, column, func, true
 from sqlmodel import Session, col, select
 
 from app.models import Category, StudySession
-from app.periods import local_start_date
 
 
 @dataclass
@@ -31,25 +30,56 @@ def to_minutes(seconds: Decimal | int) -> int:
 def daily_totals(
     session: Session, user_id: int, timezone: str, first: date, last: date
 ) -> list[CategoryTotal]:
-    """first から last までの合計を、日とカテゴリごとに、日、カテゴリの登録順で返す。"""
-    duration = col(StudySession.ended_at) - col(StudySession.started_at)
-    # 内側：終了した記録を1件ずつ、開始した日と長さ（秒）にする
-    records = (
-        select(
-            local_start_date(timezone).label("day"),
-            col(StudySession.category_id).label("category_id"),
-            func.extract("epoch", duration).label("seconds"),
+    """first から last までの合計を、日とカテゴリごとに、日、カテゴリの登録順で返す。
+
+    日をまたぐ記録は、その地域の0時で分けて、各日の分をその日に数える。
+    """
+    started_at = col(StudySession.started_at)
+    ended_at = col(StudySession.ended_at)
+    one_day = timedelta(days=1)
+
+    # 記録が触れる日（その地域の日付）を、期間の中だけ並べる。
+    # 期間より前に始まった記録も、期間に入る分は数えるため、記録ごとに日を並べる
+    # generate_series は日付を1行ずつ返す関数。LATERAL で、記録ごとに呼び出せる
+    local_start = cast(func.timezone(timezone, started_at), Date)
+    local_end = cast(func.timezone(timezone, ended_at), Date)
+    days = (
+        func.generate_series(
+            cast(func.greatest(local_start, first), DateTime),
+            cast(func.least(local_end, last), DateTime),
+            one_day,
+            type_=DateTime,
         )
-        .where(StudySession.user_id == user_id, col(StudySession.ended_at).is_not(None))
-        .subquery()
+        .table_valued(column("day", DateTime))
+        .render_derived(name="days")
+        .lateral("days")
     )
-    # 外側：期間を日付で絞り込み、日とカテゴリごとに秒を足す
+
+    # その日の0時から翌日の0時まで（夏時間の日は23時間や25時間になる）
+    day_start = func.timezone(timezone, days.c.day)
+    day_end = func.timezone(timezone, days.c.day + one_day)
+    # 記録とその日の重なりの秒数
+    overlap = func.extract(
+        "epoch", func.least(ended_at, day_end) - func.greatest(started_at, day_start)
+    )
+
     statement = (
-        select(records.c.day, Category, func.sum(records.c.seconds))
-        .join(Category, col(Category.id) == records.c.category_id)
-        .where(records.c.day.between(first, last))
-        .group_by(records.c.day, col(Category.id))
-        .order_by(records.c.day, col(Category.id))
+        select(
+            cast(days.c.day, Date),
+            Category,
+            func.sum(cast(overlap, Numeric(asdecimal=True))),
+        )
+        .select_from(StudySession)
+        .join(days, true())
+        .join(Category, col(Category.id) == StudySession.category_id)
+        .where(
+            StudySession.user_id == user_id,
+            ended_at.is_not(None),
+            # 0時ちょうどに終わった記録は、翌日には数えない
+            overlap > 0,
+        )
+        .group_by(days.c.day, col(Category.id))
+        .order_by(days.c.day, col(Category.id))
     )
     totals = []
     for day, category, seconds in session.exec(statement):
