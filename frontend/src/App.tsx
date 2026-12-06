@@ -5,6 +5,7 @@ import { RequireAuth, RequireGuest } from './auth/guards.tsx'
 import AppLayout from './layouts/AppLayout.tsx'
 import AuthLayout from './layouts/AuthLayout.tsx'
 import AuthPage from './pages/AuthPage.tsx'
+import CategoriesPage from './pages/CategoriesPage.tsx'
 import PlaceholderPage from './pages/PlaceholderPage.tsx'
 import SettingsPage from './pages/SettingsPage.tsx'
 
@@ -33,7 +34,7 @@ const router = createBrowserRouter([
           { index: true, element: <PlaceholderPage page="timer" /> },
           { path: 'dashboard', element: <PlaceholderPage page="dashboard" /> },
           { path: 'records', element: <PlaceholderPage page="records" /> },
-          { path: 'categories', element: <PlaceholderPage page="categories" /> },
+          { path: 'categories', element: <CategoriesPage /> },
           { path: 'settings', element: <SettingsPage /> },
           { path: '*', element: <Navigate to="/" replace /> },
         ],
