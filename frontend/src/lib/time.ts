@@ -41,7 +41,7 @@ export function localTime(iso: string, timezone: string): string {
 
 /**
  * 計測中の記録を、今日の合計に足す分。
- * 記録は開始した日の分として数えるので、今日より前に始めた計測は足さない。
+ * 集計は日をまたぐ記録を0時で分けるので、足すのは「今日の0時以降」の分だけ。
  * 今日の日付は、API が PostgreSQL で判定した値を受け取る。
  */
 export function runningMinutesToday(
@@ -50,8 +50,9 @@ export function runningMinutesToday(
   today: string,
   timezone: string,
 ): number {
-  if (localDate(startedAt, timezone) !== today) return 0
-  return Math.floor(elapsedSeconds(startedAt, nowMs) / 60)
+  const midnight = inZone(today, timezone).startOf('day').toMillis()
+  const from = Math.max(Date.parse(startedAt), midnight)
+  return Math.floor(Math.max(0, nowMs - from) / 60000)
 }
 
 /** グラフの縦軸の目盛り用の短い表示。0、30m、1h、1h30m。 */

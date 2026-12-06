@@ -103,15 +103,28 @@ describe('runningMinutesToday', () => {
     expect(runningMinutesToday('2026-12-04T00:00:30Z', now, today, 'Asia/Tokyo')).toBe(69)
   })
 
-  it('昨日に始めた計測は、今日の合計に足さない（開始した日の分になる）', () => {
+  it('昨日から続く計測は、今日の0時からの経過分を返す', () => {
     // 日本の 12/3 23:30 開始。0 時をまたいで 10:10 まで続いている
-    expect(runningMinutesToday('2026-12-03T14:30:00Z', now, today, 'Asia/Tokyo')).toBe(0)
+    expect(runningMinutesToday('2026-12-03T14:30:00Z', now, today, 'Asia/Tokyo')).toBe(610)
   })
 
-  it('同じ時刻でも、ユーザーのタイムゾーンによって今日かどうかが変わる', () => {
-    // UTC では 12/3 の 15:30 開始。日本では 12/4 の 0:30
+  it('何日も前から続く計測も、今日の分は今日の0時からだけ数える', () => {
+    // 日本の 12/1 9:00 開始。止め忘れ
+    expect(runningMinutesToday('2026-12-01T00:00:00Z', now, today, 'Asia/Tokyo')).toBe(610)
+  })
+
+  it('同じ時刻でも、ユーザーのタイムゾーンによって今日の0時が変わる', () => {
+    // UTC では 12/3 の 15:30 開始。日本では 12/4 の 0:30、UTC の今日は 0:00 から
     const startedAt = '2026-12-03T15:30:00Z'
     expect(runningMinutesToday(startedAt, now, today, 'Asia/Tokyo')).toBe(580)
-    expect(runningMinutesToday(startedAt, now, today, 'UTC')).toBe(0)
+    expect(runningMinutesToday(startedAt, now, today, 'UTC')).toBe(70)
+  })
+
+  it('夏時間の日は、その日の0時から数える', () => {
+    // ニューヨークの 2026-03-08 は23時間の日。0:00 は UTC の 05:00、now は 3:30 EDT（07:30Z）
+    const nowMs = at('2026-03-08T07:30:00Z')
+    expect(
+      runningMinutesToday('2026-03-07T20:00:00Z', nowMs, '2026-03-08', 'America/New_York'),
+    ).toBe(150)
   })
 })
