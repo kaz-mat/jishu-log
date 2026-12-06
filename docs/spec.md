@@ -312,7 +312,7 @@ API が返すエラーには、画面が翻訳に使う `code` と、英語の�
 
 画面から API を呼ぶために、API 側では CORS を設定します。許可するオリジンは環境変数 `CORS_ORIGINS`（JSON の配列）で指定し、省略すると `http://localhost:5173` だけを許可します。許可するメソッドは `GET`、`POST`、`PATCH`、`DELETE`、ヘッダーは `Authorization` と `Content-Type` で、Cookie などの資格情報の送信は許可しません。
 
-TypeScript の型は API の `/openapi.json` から生成し、API を変えたら生成し直します。
+画面が呼び出す API の接続先は環境変数 `VITE_API_URL` で指定し、省略すると `http://127.0.0.1:8000` です。TypeScript の型は API の `/openapi.json` から生成し、API を変えたら生成し直します。
 
 JWT はブラウザの localStorage に保存します。毎日使うアプリなので、ページの再読み込みやブラウザを閉じた後もログインを保つためです。ページ内で不正なスクリプトが動くと読み取られる危険があるため、HTML の文字列をそのまま画面に差し込まず、依存するライブラリを必要なものに絞ります。この理由は README にも書きます。
 

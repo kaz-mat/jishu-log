@@ -2,6 +2,9 @@ import { ChartColumnIcon, ListIcon, SettingsIcon, TagIcon, TimerIcon } from 'luc
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet } from 'react-router'
 
+import { errorMessageKey } from '../api/errorMessage.ts'
+import { useMe } from '../auth/useMe.ts'
+import ErrorMessage from '../components/ErrorMessage.tsx'
 import LanguageButton from '../components/LanguageButton.tsx'
 import ThemeButton from '../components/ThemeButton.tsx'
 
@@ -16,6 +19,8 @@ const LINKS = [
 /** ログイン後の画面の枠。PC では上に、スマートフォンでは下にメニューを置く。 */
 export default function AppLayout() {
   const { t } = useTranslation()
+  // 開いた時点で自分の情報を取得し、期限切れのトークンはここで分かる
+  const me = useMe()
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -44,6 +49,11 @@ export default function AppLayout() {
       </header>
 
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col p-4 md:p-7">
+        {me.isError && (
+          <div className="mb-4">
+            <ErrorMessage>{t(errorMessageKey(me.error))}</ErrorMessage>
+          </div>
+        )}
         <Outlet />
       </main>
 

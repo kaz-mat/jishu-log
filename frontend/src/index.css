@@ -13,6 +13,8 @@
   --muted: #4d5a72;
   --accent: #1d5fd1;
   --on-accent: #ffffff;
+  --danger-bg: #fdeaec;
+  --danger-fg: #a81d27;
 }
 
 [data-theme='dark'] {
@@ -25,6 +27,8 @@
   --muted: #9aa8bf;
   --accent: #5b9cf8;
   --on-accent: #0b1220;
+  --danger-bg: #3a1a26;
+  --danger-fg: #ff8a8f;
 }
 
 /* CSS 変数を、bg-panel や text-muted のようなクラス名で使えるようにする */
@@ -37,6 +41,8 @@
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-fg: var(--danger-fg);
 }
 
 @layer base {
