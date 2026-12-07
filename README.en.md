@@ -21,7 +21,23 @@ Error messages from the API are in English. The descriptions in the API docs and
 - Creating, editing and archiving categories
 - Timing study sessions (start and stop), and adding, editing and deleting them manually
 - Statistics: today's total, total and daily average for a period, study streak, daily totals and share by category
-- Web UI: timer, dashboard, session list, category management and settings (time zone, Japanese or English, dark or light theme)
+- Web UI: timer, dashboard, sessions (list and week view), category management and settings (time zone, Japanese or English, dark or light theme)
+
+## Screenshots
+
+Screenshots of the dark theme, taken with demo data (the light theme is also supported).
+
+| Dashboard | Timer |
+| --- | --- |
+| ![Dashboard: cards for today, the last 7 days and the study streak, a stacked bar chart by day and a donut chart by category](docs/images/en/dashboard.png) | ![Timer: elapsed time of a running session, category selection, a note, today's total and the study streak](docs/images/en/timer.png) |
+
+| Sessions (week view) | Sessions (list) |
+| --- | --- |
+| ![Week view of sessions: a Monday-based week shown as bars by time of day](docs/images/en/week.png) | ![Session list: filtered by period and category, grouped by date](docs/images/en/list.png) |
+
+On a phone, the week view shows one day at a time.
+
+<img src="docs/images/en/phone.png" width="300" alt="Day view of sessions on a phone">
 
 ## Tech stack
 
