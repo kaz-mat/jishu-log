@@ -96,6 +96,7 @@ export const ja = {
     deleteConfirm: '{{name}} {{range}} の記録を削除しますか？',
     viewLabel: '表示の切り替え',
     viewList: '一覧',
+    viewDay: '日表示',
     viewWeek: '週表示',
     thisWeek: '今週',
     prevWeek: '前の週',
@@ -104,6 +105,9 @@ export const ja = {
     addButton: '手動で登録',
     editTitle: '記録の修正',
     close: '閉じる',
+    today: '今日',
+    prevDay: '前の日',
+    nextDay: '次の日',
   },
   settings: {
     accountTitle: 'アカウント',

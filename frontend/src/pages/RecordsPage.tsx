@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 
 import AddRecordDialog from '../records/AddRecordDialog.tsx'
+import { useMediaQuery } from '../lib/useMediaQuery.ts'
 import RecordListView from '../records/RecordListView.tsx'
 import WeekView from '../records/WeekView.tsx'
 
@@ -13,11 +14,13 @@ export default function RecordsPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const [adding, setAdding] = useState(false)
+  // 週表示は、狭い画面では1日ずつ表示するので、ボタンの文言もそれに合わせる（WeekView と同じ幅）
+  const compact = !useMediaQuery('(min-width: 768px)')
   // 初めに開くのは週表示
   const view: View = params.get('view') === 'list' ? 'list' : 'week'
   const options: { value: View; label: string }[] = [
     { value: 'list', label: t('records.viewList') },
-    { value: 'week', label: t('records.viewWeek') },
+    { value: 'week', label: t(compact ? 'records.viewDay' : 'records.viewWeek') },
   ]
 
   return (

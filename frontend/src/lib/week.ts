@@ -34,6 +34,11 @@ export function weekDates(start: string): string[] {
   return Array.from({ length: 7 }, (_, index) => addDays(start, index))
 }
 
+/** 表示する日付。PC は、その日を含む週の7日。スマートフォン（compact）は、その日だけ。 */
+export function visibleDates(date: string, compact: boolean): string[] {
+  return compact ? [date] : weekDates(weekStart(date))
+}
+
 /**
  * 記録の取得に使う期間。API は開始した日で絞り込むので、前の日から取得し、
  * 前の日に始まって0時をまたぐ記録を取りこぼさないようにする。

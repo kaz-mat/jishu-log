@@ -96,6 +96,7 @@ export const en: Translation = {
     deleteConfirm: 'Delete the {{name}} session ({{range}})?',
     viewLabel: 'Switch view',
     viewList: 'List',
+    viewDay: 'Day',
     viewWeek: 'Week',
     thisWeek: 'This week',
     prevWeek: 'Previous week',
@@ -104,6 +105,9 @@ export const en: Translation = {
     addButton: 'Add manually',
     editTitle: 'Edit session',
     close: 'Close',
+    today: 'Today',
+    prevDay: 'Previous day',
+    nextDay: 'Next day',
   },
   settings: {
     accountTitle: 'Account',

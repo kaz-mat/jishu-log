@@ -49,7 +49,11 @@ export default function WeekGrid({
       className="overflow-hidden rounded-2xl border border-line bg-panel"
     >
       <div ref={scrollRef} className="h-[min(70vh,36rem)] overflow-y-auto">
-        <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]">
+        <div
+          className="grid"
+          // 時刻の列と、日の列（PC は7日、スマートフォンは1日）
+          style={{ gridTemplateColumns: `3.5rem repeat(${dates.length}, minmax(0, 1fr))` }}
+        >
           <div className="sticky top-0 z-10 border-b border-line bg-panel" />
           {dates.map((date) => (
             <div

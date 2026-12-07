@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { addDays, layoutWeek, weekDates, weekFetchRange, weekStart } from './week.ts'
+import {
+  addDays,
+  layoutWeek,
+  visibleDates,
+  weekDates,
+  weekFetchRange,
+  weekStart,
+} from './week.ts'
 
 describe('weekStart', () => {
   it('その日を含む週の月曜を返す', () => {
@@ -30,7 +37,21 @@ describe('addDays と weekDates', () => {
   })
 })
 
+describe('visibleDates', () => {
+  it('PC は、その日を含む週の7日を返す', () => {
+    expect(visibleDates('2026-12-02', false)).toEqual(weekDates('2026-11-30'))
+  })
+
+  it('スマートフォンは、その日だけを返す', () => {
+    expect(visibleDates('2026-12-02', true)).toEqual(['2026-12-02'])
+  })
+})
+
 describe('weekFetchRange', () => {
+  it('1日だけの表示でも、前の日から取得する', () => {
+    expect(weekFetchRange(['2026-12-02'])).toEqual({ from: '2026-12-01', to: '2026-12-02' })
+  })
+
   it('前の日から取得する（開始した日で絞り込む API で、日をまたぐ記録を取りこぼさないため）', () => {
     expect(weekFetchRange(weekDates('2026-11-30'))).toEqual({
       from: '2026-11-29',

@@ -7,7 +7,8 @@ import { errorMessageKey } from '../api/errorMessage.ts'
 import { useMe } from '../auth/useMe.ts'
 import { useCategories } from '../categories/queries.ts'
 import ErrorMessage from '../components/ErrorMessage.tsx'
-import { addDays, layoutWeek, weekDates, weekFetchRange, weekStart } from '../lib/week.ts'
+import { useMediaQuery } from '../lib/useMediaQuery.ts'
+import { addDays, layoutWeek, visibleDates, weekFetchRange } from '../lib/week.ts'
 import { useSummary } from '../stats/queries.ts'
 import { useNow } from '../timer/useNow.ts'
 import { useRecords } from './queries.ts'
@@ -24,14 +25,17 @@ export default function WeekView() {
   // 「今日」は、集計と同じく、API が PostgreSQL で判定した値を使う
   const summary = useSummary()
   const today = summary.data?.range.to
-  // null は「今週」
-  const [shownStart, setShownStart] = useState<string | null>(null)
+  // md（768px）以上は週、それより狭いスマートフォンは1日ずつ表示する
+  const wide = useMediaQuery('(min-width: 768px)')
+  const compact = !wide
+  // 表示している日（週表示は、その日を含む週）。null は今日
+  const [shownDate, setShownDate] = useState<string | null>(null)
   // 選んだ記録（修正のダイアログを開いている）
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  const start = shownStart ?? (today ? weekStart(today) : undefined)
-  const dates = useMemo(() => (start ? weekDates(start) : []), [start])
-  const range = start ? weekFetchRange(dates) : { from: '', to: '' }
-  const records = useRecords({ ...range, categoryId: null }, start !== undefined)
+  const anchor = shownDate ?? today
+  const dates = useMemo(() => (anchor ? visibleDates(anchor, compact) : []), [anchor, compact])
+  const range = anchor ? weekFetchRange(dates) : { from: '', to: '' }
+  const records = useRecords({ ...range, categoryId: null }, anchor !== undefined)
   // 計測中の帯を伸ばすために、30秒ごとに描き直す
   const now = useNow(true, 30_000)
 
@@ -51,24 +55,29 @@ export default function WeekView() {
   const selected = records.data?.find((record) => record.id === selectedId)
 
   if (error !== undefined) return <ErrorMessage>{t(errorMessageKey(error))}</ErrorMessage>
-  if (!start || !today || !timezone || !categories.data) {
+  if (!anchor || !today || !timezone || !categories.data) {
     return <p className="text-muted">{t('records.loading')}</p>
   }
 
-  const last = DateTime.fromISO(addDays(start, 6))
-  const label = `${DateTime.fromISO(start).toFormat('yyyy/M/d')} – ${last.toFormat('M/d')}`
+  // PC は1週間、スマートフォンは1日ずつ移る
+  const step = compact ? 1 : 7
+  const first = DateTime.fromISO(dates[0] ?? anchor).setLocale(i18n.language)
+  const last = DateTime.fromISO(dates[dates.length - 1] ?? anchor)
+  const label = compact
+    ? first.toFormat('yyyy/M/d (ccc)')
+    : `${first.toFormat('yyyy/M/d')} – ${last.toFormat('M/d')}`
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <button type="button" className={NAV_BUTTON} onClick={() => setShownStart(null)}>
-          {t('records.thisWeek')}
+        <button type="button" className={NAV_BUTTON} onClick={() => setShownDate(null)}>
+          {t(compact ? 'records.today' : 'records.thisWeek')}
         </button>
         <button
           type="button"
-          aria-label={t('records.prevWeek')}
-          title={t('records.prevWeek')}
+          aria-label={t(compact ? 'records.prevDay' : 'records.prevWeek')}
+          title={t(compact ? 'records.prevDay' : 'records.prevWeek')}
           className={`${NAV_BUTTON} px-3`}
-          onClick={() => setShownStart(addDays(start, -7))}
+          onClick={() => setShownDate(addDays(anchor, -step))}
         >
           <ChevronLeftIcon size={18} aria-hidden="true" />
         </button>
@@ -77,10 +86,10 @@ export default function WeekView() {
         </p>
         <button
           type="button"
-          aria-label={t('records.nextWeek')}
-          title={t('records.nextWeek')}
+          aria-label={t(compact ? 'records.nextDay' : 'records.nextWeek')}
+          title={t(compact ? 'records.nextDay' : 'records.nextWeek')}
           className={`${NAV_BUTTON} px-3`}
-          onClick={() => setShownStart(addDays(start, 7))}
+          onClick={() => setShownDate(addDays(anchor, step))}
         >
           <ChevronRightIcon size={18} aria-hidden="true" />
         </button>
