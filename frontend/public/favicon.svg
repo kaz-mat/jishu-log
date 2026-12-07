@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- 紺の角丸に、計測の進み具合を表す輪と、Jishu の J -->
+  <rect width="64" height="64" rx="15" fill="#141b2d"/>
+  <g fill="none" stroke-linecap="round">
+    <circle cx="32" cy="32" r="23" stroke="#273046" stroke-width="6"/>
+    <path d="M32 9a23 23 0 1 1-23 23" stroke="#5b9cf8" stroke-width="6"/>
+    <path d="M37 21v15a7 7 0 0 1-14 0" stroke="#f1f5f9" stroke-width="6" stroke-linejoin="round"/>
+  </g>
+</svg>

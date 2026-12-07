@@ -6,7 +6,7 @@
 
 カテゴリ（読書、英語、プログラミングなど）ごとに学習時間を記録し、振り返るためのアプリです。名前は「自習」から付けました。
 
-現在は API（`backend/`）が動きます。画面（React・TypeScript）はこれから作ります。
+API（`backend/`）と、それを使う画面（`frontend/`、React・TypeScript）があります。画面は AI で生成し、自分でレビューしました。
 
 ## 作った理由
 
@@ -19,15 +19,17 @@
 - カテゴリの登録・変更・アーカイブ
 - 学習記録の計測（開始・停止）と、手動での登録・修正・削除
 - 集計：今日の合計、期間の合計と1日平均、連続学習日数、日ごとの推移、カテゴリ別の割合
+- 画面：計測、ダッシュボード、記録の一覧、カテゴリ管理、設定（タイムゾーン、日本語・英語、ダーク・ライト）
 
 ## 使っている技術
 
 | 分類 | 技術 |
 | --- | --- |
 | API | Python 3.14、FastAPI、Pydantic |
+| 画面 | React 19、TypeScript、Vite、Tailwind CSS、TanStack Query、React Router、Recharts、react-i18next |
 | DB | PostgreSQL、SQLModel、Alembic |
-| テスト・CI | pytest、Ruff、GitHub Actions |
-| パッケージ管理 | uv |
+| テスト・CI | pytest、Ruff、Vitest、oxlint、GitHub Actions |
+| パッケージ管理 | uv（API）、npm（画面） |
 
 ## ローカルで動かす
 
@@ -35,6 +37,7 @@
 
 - [uv](https://docs.astral.sh/uv/)（Python 3.14 がない場合は、uv が用意します）
 - PostgreSQL 18
+- Node.js（画面を動かす場合。版は `frontend/.nvmrc`）
 
 ### 1. リポジトリを取得する
 
@@ -84,7 +87,7 @@ uv run fastapi dev           # 開発サーバーの起動
 
 http://127.0.0.1:8000/docs で、API の一覧を見ながら実際に呼び出せます。
 
-### 5. 使ってみる
+### 5. 使ってみる（API）
 
 `/docs` の画面では、`POST /auth/register` で登録した後、右上の「Authorize」で `username` にメールアドレス、`password` にパスワードを入力するとログインできます。
 
@@ -121,6 +124,25 @@ curl -X POST http://127.0.0.1:8000/sessions \
 curl "http://127.0.0.1:8000/stats/summary?from=2026-12-01&to=2026-12-07" \
   -H "Authorization: Bearer $TOKEN"
 ```
+
+### 6. 画面を起動する
+
+API を起動したまま、別のターミナルで実行します。
+
+```bash
+cd frontend
+npm install
+npm run dev   # http://localhost:5173
+```
+
+ブラウザで http://localhost:5173 を開き、ユーザー登録から始めます。登録時には、ブラウザのタイムゾーンが送られ、設定画面で変えられます。
+
+| 設定 | 内容 |
+| --- | --- |
+| `VITE_API_URL` | 画面が呼び出す API のアドレス。省略すると `http://127.0.0.1:8000`。変える場合は `frontend/.env.example` を `frontend/.env.local` にコピーして書き換えます。`VITE_` で始まる値はビルド結果に含まれて誰でも読めるので、秘密情報は書きません |
+| `CORS_ORIGINS`（API 側） | 画面のアドレスを許可します。既定の `http://localhost:5173` のままなら、設定は要りません |
+
+API を変えたときは、API を起動した状態で `npm run generate:api` を実行すると、`/openapi.json` から TypeScript の型が作り直されます。
 
 ## API 一覧
 
@@ -184,6 +206,18 @@ API の確認は、分かりやすいエラーを返すためのものです。�
 - `CET`、`EET`、`MET`、`WET` は、PostgreSQL では略称として扱われ夏時間が反映されないため、受け付けない
 - 双方が持つタイムゾーンのデータの版が違うと、一部の地域で結果がずれるため、記録の一覧、集計、「今日」の判定を PostgreSQL にそろえる
 
+### JWT は localStorage に保存する
+
+毎日使うアプリなので、ページを再読み込みしたりブラウザを閉じたりした後も、ログインを保ちたいと考えました。保存先はブラウザの `localStorage` です。メモリだけに置くと、再読み込みのたびにログインし直しになります。
+
+`localStorage` は、ページ内で不正なスクリプトが動くと読み取られる危険があります。そのため、HTML の文字列をそのまま画面に差し込まず（React の標準の描画だけを使う）、依存するライブラリを必要なものに絞っています。トークンの有効期限は7日で、401 を受けたら保存したトークンを消してログイン画面に戻します。Cookie（`HttpOnly`）にすると、スクリプトから読めなくなる代わりに、CSRF 対策が必要になります。この API は Cookie を使わない設計なので採りませんでした。
+
+### 画面のエラーは `code` で判別する
+
+API のエラーには、変えない `code` と、英語の `detail` が付きます。画面は `detail` の文章ではなく `code` で、画面の言語（日本語・英語）の文章を選びます。`code` の抜けは、型チェックで見つかるようにしています。
+
+入力の型の誤り（422）の `detail` には、入力した値（パスワードを含む）が入るので、画面にもログにも出しません。分かる入力の誤りは、送る前に画面でも確認します。
+
 ### 今の規模に合わせて見送ったこと
 
 - 記録の一覧は期間で絞り込めるので、ページングは入れていません
@@ -196,9 +230,11 @@ API の確認は、分かりやすいエラーを返すためのものです。�
 - API の仕様は自分で決めて [docs/spec.md](docs/spec.md) にまとめ、仕様を変えるときは先にこのファイルを更新しています
 - 開発には Claude Code を使い、計画と差分を確認しながら進めています。コードはすべて自分でレビューしています
 - 作業は GitHub の Issue で分け、テストを付けたプルリクエストを CI が通ってからマージしています
-- 画面は AI で生成し、自分でレビューする予定です
+- 画面は AI で生成し、型、API の呼び出し方、エラーの表示、JWT の保存場所を自分でレビューしました
 
 ## テストとコードの確認
+
+### API（`backend/`）
 
 ```bash
 uv run pytest                # テスト（TEST_DATABASE_URL の DB を使う）
@@ -206,12 +242,23 @@ uv run ruff check .          # Lint
 uv run ruff format --check . # 整形の確認
 ```
 
-テストは開発用と同じ名前の DB では実行されません。書き込んだデータは、テストごとに取り消します。プルリクエストと `main` への push では、GitHub Actions が同じ確認を実行します。
+テストは開発用と同じ名前の DB では実行されません。書き込んだデータは、テストごとに取り消します。
+
+### 画面（`frontend/`）
+
+```bash
+npm run lint       # oxlint
+npm run typecheck  # 型チェック
+npm test           # Vitest（日時の変換と表示の関数など）
+npm run build      # ビルド
+```
+
+プルリクエストと `main` への push では、GitHub Actions が、`backend/` と `frontend/` の変更に応じて同じ確認を実行します。
 
 ## リポジトリ構成
 
 | パス | 内容 |
 | --- | --- |
 | `backend/` | FastAPI の API |
-| `frontend/` | 画面（これから作成） |
+| `frontend/` | 画面（React・TypeScript） |
 | `docs/spec.md` | 仕様 |

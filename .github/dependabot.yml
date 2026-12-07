@@ -8,3 +8,22 @@ updates:
     commit-message:
       # コミットメッセージを Conventional Commits 形式にそろえる
       prefix: "ci"
+
+  # 画面（frontend）の npm パッケージの更新を提案する
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "build"
+    groups:
+      # 小さい更新は、1つのプルリクエストにまとめる
+      npm-minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # openapi-typescript が TypeScript 5 系を要求するので、メジャー更新はしない
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # 型の定義は、使っている Node.js（.nvmrc）のメジャー版にそろえる
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
