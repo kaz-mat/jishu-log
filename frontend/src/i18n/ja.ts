@@ -94,6 +94,13 @@ export const ja = {
     addCategory: 'カテゴリを追加する',
     editOnTimer: '計測画面で変更',
     deleteConfirm: '{{name}} {{range}} の記録を削除しますか？',
+    viewLabel: '表示の切り替え',
+    viewList: '一覧',
+    viewWeek: '週表示',
+    thisWeek: '今週',
+    prevWeek: '前の週',
+    nextWeek: '次の週',
+    weekTitle: '週間の記録',
   },
   settings: {
     accountTitle: 'アカウント',

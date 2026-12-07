@@ -94,6 +94,13 @@ export const en: Translation = {
     addCategory: 'Add a category',
     editOnTimer: 'Edit on the timer',
     deleteConfirm: 'Delete the {{name}} session ({{range}})?',
+    viewLabel: 'Switch view',
+    viewList: 'List',
+    viewWeek: 'Week',
+    thisWeek: 'This week',
+    prevWeek: 'Previous week',
+    nextWeek: 'Next week',
+    weekTitle: 'Weekly sessions',
   },
   settings: {
     accountTitle: 'Account',
