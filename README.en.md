@@ -6,7 +6,7 @@
 
 An app for tracking and reviewing study time by category, such as reading, English or programming. The name comes from the Japanese word *jishu* (自習), meaning self-study.
 
-The API (`backend/`) is working. The web UI (React and TypeScript) has not been built yet.
+It consists of an API (`backend/`) and a web UI that uses it (`frontend/`, React and TypeScript). The UI was generated with AI and reviewed by me.
 
 Error messages from the API are in English. The descriptions in the API docs and [the specification](docs/spec.md) are written in Japanese.
 
@@ -21,15 +21,17 @@ Error messages from the API are in English. The descriptions in the API docs and
 - Creating, editing and archiving categories
 - Timing study sessions (start and stop), and adding, editing and deleting them manually
 - Statistics: today's total, total and daily average for a period, study streak, daily totals and share by category
+- Web UI: timer, dashboard, session list, category management and settings (time zone, Japanese or English, dark or light theme)
 
 ## Tech stack
 
 | Area | Tools |
 | --- | --- |
 | API | Python 3.14, FastAPI, Pydantic |
+| Web UI | React 19, TypeScript, Vite, Tailwind CSS, TanStack Query, React Router, Recharts, react-i18next |
 | Database | PostgreSQL, SQLModel, Alembic |
-| Tests and CI | pytest, Ruff, GitHub Actions |
-| Package management | uv |
+| Tests and CI | pytest, Ruff, Vitest, oxlint, GitHub Actions |
+| Package management | uv (API), npm (web UI) |
 
 ## Running locally
 
@@ -37,6 +39,7 @@ Error messages from the API are in English. The descriptions in the API docs and
 
 - [uv](https://docs.astral.sh/uv/) (it installs Python 3.14 if you do not have it)
 - PostgreSQL 18
+- Node.js (to run the web UI; the version is in `frontend/.nvmrc`)
 
 ### 1. Get the code
 
@@ -86,7 +89,7 @@ uv run fastapi dev           # start the development server
 
 Open http://127.0.0.1:8000/docs to browse and try the API.
 
-### 5. Try it
+### 5. Try it (API)
 
 On the `/docs` page, register with `POST /auth/register`, then click "Authorize" and enter your email address as `username` along with your password.
 
@@ -123,6 +126,25 @@ curl -X POST http://127.0.0.1:8000/sessions \
 curl "http://127.0.0.1:8000/stats/summary?from=2026-12-01&to=2026-12-07" \
   -H "Authorization: Bearer $TOKEN"
 ```
+
+### 6. Start the web UI
+
+With the API still running, run this in another terminal.
+
+```bash
+cd frontend
+npm install
+npm run dev   # http://localhost:5173
+```
+
+Open http://localhost:5173 in your browser and start by signing up. Sign-up sends your browser's time zone, which you can change on the settings page.
+
+| Setting | Description |
+| --- | --- |
+| `VITE_API_URL` | Address of the API that the UI calls. Defaults to `http://127.0.0.1:8000`. To change it, copy `frontend/.env.example` to `frontend/.env.local` and edit it. Values starting with `VITE_` end up in the build output where anyone can read them, so never put secrets there |
+| `CORS_ORIGINS` (API side) | Allows the UI's origin. The default, `http://localhost:5173`, needs no change |
+
+After changing the API, run `npm run generate:api` while the API is running to regenerate the TypeScript types from `/openapi.json`.
 
 ## API
 
@@ -186,6 +208,18 @@ During implementation I found time zone names that PostgreSQL and Python convert
 - `CET`, `EET`, `MET` and `WET` are rejected, because PostgreSQL reads them as abbreviations and ignores daylight saving time
 - The two can carry different versions of the time zone data, which shifts results in some regions, so the session list, the statistics and "today" are all determined by PostgreSQL
 
+### The JWT is stored in localStorage
+
+This is an app I use every day, so I wanted to stay logged in after a page reload or after closing the browser. The token is kept in the browser's `localStorage`. Keeping it only in memory would force a new login on every reload.
+
+`localStorage` can be read if malicious script runs on the page. To reduce that risk, the UI never inserts raw HTML strings into the page (it only uses React's standard rendering) and keeps its dependencies to what is needed. The token expires after 7 days, and on a 401 the stored token is deleted and the user returns to the login page. An `HttpOnly` cookie would hide the token from scripts, but it brings CSRF protection into play. This API is designed without cookies, so I did not choose it.
+
+### The UI tells errors apart by `code`
+
+API errors carry a `code` that does not change and an English `detail`. The UI picks its message, in the UI language (Japanese or English), by `code` and not by the `detail` text. A missing `code` is caught by the type check.
+
+The `detail` of an input type error (422) contains the submitted values, including the password, so it is never shown or logged. Input mistakes that can be detected are also checked in the UI before sending.
+
 ### Left out at the current scale
 
 - The session list is filtered by period, so it has no pagination
@@ -198,9 +232,11 @@ I treat myself as the customer and work from problem to requirements to implemen
 - I decide the API specification and keep it in [docs/spec.md](docs/spec.md), updating that file before changing behaviour
 - I use Claude Code in development, checking its plans and diffs as I go, and I review all of the code
 - Work is split into GitHub issues, and each pull request comes with tests and is merged after CI passes
-- The web UI will be generated with AI and reviewed by me
+- The web UI was generated with AI, and I reviewed its types, how it calls the API, how it shows errors and where it stores the JWT
 
 ## Tests and checks
+
+### API (`backend/`)
 
 ```bash
 uv run pytest                # tests (use the TEST_DATABASE_URL database)
@@ -208,12 +244,23 @@ uv run ruff check .          # lint
 uv run ruff format --check . # formatting check
 ```
 
-Tests refuse to run against a database with the same name as the development one, and the data each test writes is rolled back. GitHub Actions runs the same checks on pull requests and on pushes to `main`.
+Tests refuse to run against a database with the same name as the development one, and the data each test writes is rolled back.
+
+### Web UI (`frontend/`)
+
+```bash
+npm run lint       # oxlint
+npm run typecheck  # type check
+npm test           # Vitest (time conversion and formatting functions, etc.)
+npm run build      # build
+```
+
+GitHub Actions runs the same checks on pull requests and on pushes to `main`, for changes under `backend/` and `frontend/` respectively.
 
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
 | `backend/` | FastAPI application |
-| `frontend/` | Web UI (not built yet) |
+| `frontend/` | Web UI (React and TypeScript) |
 | `docs/spec.md` | Specification (Japanese) |
