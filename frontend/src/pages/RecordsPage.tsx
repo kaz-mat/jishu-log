@@ -7,6 +7,7 @@ import { useMe } from '../auth/useMe.ts'
 import { useCategories } from '../categories/queries.ts'
 import ErrorMessage from '../components/ErrorMessage.tsx'
 import { groupByLocalDate } from '../lib/records.ts'
+import AddRecord from '../records/AddRecord.tsx'
 import RecordFilters from '../records/RecordFilters.tsx'
 import RecordItem from '../records/RecordItem.tsx'
 import { useRecords, type RecordFilter } from '../records/queries.ts'
@@ -27,6 +28,9 @@ export default function RecordsPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
       <h1 className="text-2xl font-bold">{t('nav.records')}</h1>
+      {me.data && categories.data && (
+        <AddRecord categories={categories.data} timezone={me.data.timezone} />
+      )}
       <RecordFilters filter={filter} categories={categories.data ?? []} onChange={setFilter} />
 
       {error !== undefined && <ErrorMessage>{t(errorMessageKey(error))}</ErrorMessage>}

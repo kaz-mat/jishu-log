@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { durationMinutes, formatTimeRange, groupByLocalDate } from './records.ts'
+import {
+  durationMinutes,
+  formatTimeRange,
+  fromLocalInput,
+  groupByLocalDate,
+  toLocalInput,
+} from './records.ts'
 
 describe('durationMinutes', () => {
   it('開始から終了までの分を返す（秒は切り捨て）', () => {
@@ -62,5 +68,39 @@ describe('groupByLocalDate', () => {
 
   it('記録がなければ空の配列を返す', () => {
     expect(groupByLocalDate([], 'Asia/Tokyo')).toEqual([])
+  })
+})
+
+describe('fromLocalInput', () => {
+  it('入力欄の値を、ユーザーのタイムゾーンの時刻として UTC の ISO 8601 にする', () => {
+    expect(fromLocalInput('2026-12-04T09:00', 'Asia/Tokyo')).toBe('2026-12-04T00:00:00.000Z')
+    expect(fromLocalInput('2026-12-04T09:00', 'America/New_York')).toBe('2026-12-04T14:00:00.000Z')
+  })
+
+  it('空や不正な値は null にする', () => {
+    expect(fromLocalInput('', 'Asia/Tokyo')).toBeNull()
+    expect(fromLocalInput('2026-13-40T99:99', 'Asia/Tokyo')).toBeNull()
+  })
+
+  it('夏時間で存在しない時刻は、後ろにずらす', () => {
+    // ニューヨークでは 2026-03-08 の 2:00 から 3:00 がない
+    expect(fromLocalInput('2026-03-08T02:30', 'America/New_York')).toBe('2026-03-08T07:30:00.000Z')
+  })
+
+  it('夏時間で2回ある時刻は、後の方（標準時）になる', () => {
+    // 2026-11-01 の 1:30 は、夏時間（EDT）と標準時（EST）で2回ある
+    expect(fromLocalInput('2026-11-01T01:30', 'America/New_York')).toBe('2026-11-01T06:30:00.000Z')
+  })
+})
+
+describe('toLocalInput', () => {
+  it('UTC の時刻を、ユーザーのタイムゾーンの入力欄の値にする', () => {
+    expect(toLocalInput('2026-12-04T00:00:00Z', 'Asia/Tokyo')).toBe('2026-12-04T09:00')
+    expect(toLocalInput('2026-12-04T00:00:00Z', 'America/New_York')).toBe('2026-12-03T19:00')
+  })
+
+  it('fromLocalInput と往復すると、分までは元に戻る', () => {
+    const iso = '2026-12-04T00:07:00.000Z'
+    expect(fromLocalInput(toLocalInput(iso, 'Asia/Tokyo'), 'Asia/Tokyo')).toBe(iso)
   })
 })

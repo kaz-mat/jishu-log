@@ -1,3 +1,6 @@
+import { DateTime } from 'luxon'
+
+
 import { localDate, localTime } from './time.ts'
 
 /** 開始から終了までの分（秒は切り捨て）。終了が開始より前なら 0。 */
@@ -37,4 +40,24 @@ export function groupByLocalDate<T extends { started_at: string }>(
     else groups.set(date, [item])
   }
   return [...groups].map(([date, items]) => ({ date, items }))
+}
+
+// <input type="datetime-local"> の値の形（秒なし、タイムゾーンなし）
+const INPUT_FORMAT = "yyyy-MM-dd'T'HH:mm"
+
+/**
+ * 入力欄の値を、ユーザーのタイムゾーンの時刻として読み、UTC の ISO 8601 にする。
+ * 空や不正な値は null。夏時間で存在しない時刻は後ろにずれ、2回ある時刻は後の方（標準時）になる。
+ */
+export function fromLocalInput(value: string, timezone: string): string | null {
+  // datetime-local はブラウザのタイムゾーンで解釈されてしまうので、値の文字列だけを使う
+  const time = DateTime.fromFormat(value, INPUT_FORMAT, { zone: timezone })
+  return time.isValid ? time.toUTC().toISO() : null
+}
+
+/** UTC の ISO 8601 を、ユーザーのタイムゾーンの入力欄の値にする（分まで）。 */
+export function toLocalInput(iso: string, timezone: string): string {
+  const time = DateTime.fromISO(iso, { zone: timezone })
+  if (!time.isValid) throw new Error(`Invalid time or time zone: ${time.invalidReason}`)
+  return time.toFormat(INPUT_FORMAT)
 }
