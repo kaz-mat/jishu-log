@@ -15,9 +15,6 @@ export const en: Translation = {
     toLight: 'Switch to light mode',
     toDark: 'Switch to dark mode',
   },
-  common: {
-    comingSoon: 'This screen is not ready yet.',
-  },
   auth: {
     email: 'Email',
     password: 'Password',
@@ -97,6 +94,20 @@ export const en: Translation = {
     addCategory: 'Add a category',
     editOnTimer: 'Edit on the timer',
     deleteConfirm: 'Delete the {{name}} session ({{range}})?',
+  },
+  settings: {
+    accountTitle: 'Account',
+    timezone: 'Time zone',
+    timezoneHint: 'Used for the daily boundary (midnight) in statistics. After a change, past sessions are aggregated in the new time zone.',
+    timezoneRequired: 'Enter a time zone.',
+    timezoneInvalid: 'This time zone cannot be used. Pick a name such as "Asia/Tokyo" from the suggestions.',
+    saved: 'Saved.',
+    displayTitle: 'Appearance',
+    language: 'Language',
+    theme: 'Theme',
+    light: 'Light',
+    dark: 'Dark',
+    loading: 'Loading…',
   },
   validation: {
     categoryRequired: 'Choose a category.',

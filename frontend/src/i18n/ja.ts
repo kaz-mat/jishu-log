@@ -14,9 +14,6 @@ export const ja = {
     toLight: 'ライトモードに切り替える',
     toDark: 'ダークモードに切り替える',
   },
-  common: {
-    comingSoon: 'この画面は準備中です。',
-  },
   auth: {
     email: 'メールアドレス',
     password: 'パスワード',
@@ -97,6 +94,20 @@ export const ja = {
     addCategory: 'カテゴリを追加する',
     editOnTimer: '計測画面で変更',
     deleteConfirm: '{{name}} {{range}} の記録を削除しますか？',
+  },
+  settings: {
+    accountTitle: 'アカウント',
+    timezone: 'タイムゾーン',
+    timezoneHint: '日ごとの集計の区切り（0時）に使います。変えると、過去の記録も新しいタイムゾーンで集計し直されます。',
+    timezoneRequired: 'タイムゾーンを入力してください。',
+    timezoneInvalid: 'このタイムゾーンは使えません。「Asia/Tokyo」のような名前を、候補から選んでください。',
+    saved: '保存しました。',
+    displayTitle: '表示',
+    language: '言語',
+    theme: 'テーマ',
+    light: 'ライト',
+    dark: 'ダーク',
+    loading: '読み込み中…',
   },
   validation: {
     categoryRequired: 'カテゴリを選んでください。',
