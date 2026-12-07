@@ -22,7 +22,11 @@ export function useStartTimer() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (body: TimerStart) => unwrap(api.POST('/sessions/start', { body })),
-    onSuccess: (session) => queryClient.setQueryData(CURRENT_KEY, session),
+    onSuccess: (session) => {
+      queryClient.setQueryData(CURRENT_KEY, session)
+      // 計測中の記録も、記録の一覧に出る
+      void queryClient.invalidateQueries({ queryKey: ['sessions', 'list'] })
+    },
     // 別の端末で先に開始していた場合（409）などに、実際の状態へ合わせる
     onError: () => queryClient.invalidateQueries({ queryKey: CURRENT_KEY }),
   })

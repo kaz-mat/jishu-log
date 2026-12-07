@@ -6,7 +6,7 @@ import AppLayout from './layouts/AppLayout.tsx'
 import AuthLayout from './layouts/AuthLayout.tsx'
 import AuthPage from './pages/AuthPage.tsx'
 import CategoriesPage from './pages/CategoriesPage.tsx'
-import PlaceholderPage from './pages/PlaceholderPage.tsx'
+import RecordsPage from './pages/RecordsPage.tsx'
 import SettingsPage from './pages/SettingsPage.tsx'
 import TimerPage from './pages/TimerPage.tsx'
 
@@ -40,7 +40,7 @@ const router = createBrowserRouter([
               Component: (await import('./pages/DashboardPage.tsx')).default,
             }),
           },
-          { path: 'records', element: <PlaceholderPage page="records" /> },
+          { path: 'records', element: <RecordsPage /> },
           { path: 'categories', element: <CategoriesPage /> },
           { path: 'settings', element: <SettingsPage /> },
           { path: '*', element: <Navigate to="/" replace /> },

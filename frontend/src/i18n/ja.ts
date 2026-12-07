@@ -78,6 +78,17 @@ export const ja = {
     empty: 'この期間の記録はありません。',
     loading: '読み込み中…',
   },
+  records: {
+    filterTitle: '絞り込み',
+    from: '開始日（から）',
+    to: '開始日（まで）',
+    category: 'カテゴリ',
+    allCategories: 'すべてのカテゴリ',
+    periodHint: '期間を指定しない場合は、直近7日の記録を表示します。',
+    running: '計測中',
+    loading: '読み込み中…',
+    empty: 'この条件の記録はありません。',
+  },
   validation: {
     noteLength: 'メモは1,000文字までです。',
     nameRequired: '名前を入力してください。',

@@ -78,6 +78,17 @@ export const en: Translation = {
     empty: 'No sessions in this period.',
     loading: 'Loading…',
   },
+  records: {
+    filterTitle: 'Filters',
+    from: 'Start date (from)',
+    to: 'Start date (to)',
+    category: 'Category',
+    allCategories: 'All categories',
+    periodHint: 'Without a period, the last 7 days are shown.',
+    running: 'Running',
+    loading: 'Loading…',
+    empty: 'No sessions match these filters.',
+  },
   validation: {
     noteLength: 'The note can be at most 1,000 characters.',
     nameRequired: 'Enter a name.',
