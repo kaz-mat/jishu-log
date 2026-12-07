@@ -1,33 +1,27 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
-import type { Category } from '../categories/queries.ts'
+import { useMe } from '../auth/useMe.ts'
+import { useCategories } from '../categories/queries.ts'
+import Dialog from '../components/Dialog.tsx'
 import { fromLocalInput } from '../lib/records.ts'
 import { useCreateRecord } from './queries.ts'
 import RecordForm from './RecordForm.tsx'
 
-/** 手動登録のフォーム。選べるのは、アーカイブしていないカテゴリ。 */
-export default function AddRecord({
-  categories,
-  timezone,
-}: {
-  categories: Category[]
-  timezone: string
-}) {
+/** 手動登録のダイアログ。選べるのは、アーカイブしていないカテゴリ。登録できたら閉じる。 */
+export default function AddRecordDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
-  // 登録できたら、入力欄を空に戻すために作り直す
-  const [formKey, setFormKey] = useState(0)
+  const me = useMe()
+  const categories = useCategories(true)
   const create = useCreateRecord()
-  const active = categories.filter((category) => !category.is_archived)
+  const timezone = me.data?.timezone
+  const active = categories.data?.filter((category) => !category.is_archived)
 
   return (
-    <section
-      aria-label={t('records.addTitle')}
-      className="rounded-2xl border border-line bg-panel p-5"
-    >
-      <h2 className="mb-4 text-base font-bold">{t('records.addTitle')}</h2>
-      {active.length === 0 ? (
+    <Dialog title={t('records.addTitle')} onClose={onClose}>
+      {active === undefined || timezone === undefined ? (
+        <p className="text-muted">{t('records.loading')}</p>
+      ) : active.length === 0 ? (
         <p className="text-sm text-muted">
           {t('records.noActiveCategory')}{' '}
           <Link to="/categories" className="font-semibold text-fg underline">
@@ -36,7 +30,6 @@ export default function AddRecord({
         </p>
       ) : (
         <RecordForm
-          key={formKey}
           categories={active}
           initial={{ categoryId: null, start: '', end: '', note: '' }}
           timezone={timezone}
@@ -56,11 +49,12 @@ export default function AddRecord({
                 ended_at: endedAt,
                 note: values.note === '' ? null : values.note,
               },
-              { onSuccess: () => setFormKey((key) => key + 1) },
+              { onSuccess: onClose },
             )
           }}
+          onCancel={onClose}
         />
       )}
-    </section>
+    </Dialog>
   )
 }
