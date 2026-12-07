@@ -54,4 +54,25 @@ describe('validateRecord', () => {
     expect(check({ note: '😀'.repeat(1000) }).note).toBeUndefined()
     expect(check({ note: 'あ'.repeat(1001) }).note).toBe('validation.noteLength')
   })
+
+  describe('修正のとき（元の日時を渡す）', () => {
+    // 止め忘れの記録（30時間）。日時を変えなければ、メモやカテゴリは修正できる
+    const original = { start: '2026-12-02T09:00', end: '2026-12-03T15:00' }
+    const long = { start: original.start, end: original.end }
+    const checkEdit = (values: Partial<RecordValues>) =>
+      validateRecord({ ...valid, ...long, ...values }, 'Asia/Tokyo', NOW, original)
+
+    it('日時を変えていなければ、時刻の確認はしない', () => {
+      expect(checkEdit({ note: '修正' })).toEqual({})
+    })
+
+    it('日時のどちらかを変えたら、時刻の確認をする', () => {
+      expect(checkEdit({ end: '2026-12-03T14:00' }).end).toBe('validation.tooLong')
+      expect(checkEdit({ start: '2026-12-03T10:00' }).end).toBeUndefined()
+    })
+
+    it('日時を変えなくても、空にはできない', () => {
+      expect(checkEdit({ end: '' }).end).toBe('validation.endRequired')
+    })
+  })
 })

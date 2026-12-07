@@ -95,6 +95,8 @@ export const ja = {
     note: 'メモ（学んだこと）',
     noActiveCategory: '記録できるカテゴリがありません。',
     addCategory: 'カテゴリを追加する',
+    editOnTimer: '計測画面で変更',
+    deleteConfirm: '{{name}} {{range}} の記録を削除しますか？',
   },
   validation: {
     categoryRequired: 'カテゴリを選んでください。',

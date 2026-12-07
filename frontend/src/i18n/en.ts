@@ -95,6 +95,8 @@ export const en: Translation = {
     note: 'Note (what you learned)',
     noActiveCategory: 'There are no categories to record to.',
     addCategory: 'Add a category',
+    editOnTimer: 'Edit on the timer',
+    deleteConfirm: 'Delete the {{name}} session ({{range}})?',
   },
   validation: {
     categoryRequired: 'Choose a category.',

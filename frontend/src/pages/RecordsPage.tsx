@@ -58,6 +58,7 @@ function RecordList({ records, categories, timezone, locale }: ListProps) {
   const { t } = useTranslation()
   if (records.length === 0) return <p className="text-muted">{t('records.empty')}</p>
 
+  const active = categories.filter((category) => !category.is_archived)
   const byId = new Map(categories.map((category) => [category.id, category]))
   return (
     <div className="flex flex-col gap-5">
@@ -74,6 +75,7 @@ function RecordList({ records, categories, timezone, locale }: ListProps) {
                 key={record.id}
                 record={record}
                 category={byId.get(record.category_id)}
+                activeCategories={active}
                 timezone={timezone}
               />
             ))}
