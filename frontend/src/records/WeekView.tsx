@@ -11,6 +11,7 @@ import { addDays, layoutWeek, weekDates, weekFetchRange, weekStart } from '../li
 import { useSummary } from '../stats/queries.ts'
 import { useNow } from '../timer/useNow.ts'
 import { useRecords } from './queries.ts'
+import EditRecordDialog from './EditRecordDialog.tsx'
 import WeekGrid from './WeekGrid.tsx'
 
 const NAV_BUTTON = 'h-11 rounded-xl border border-line bg-raised px-4 text-sm font-semibold'
@@ -25,6 +26,8 @@ export default function WeekView() {
   const today = summary.data?.range.to
   // null は「今週」
   const [shownStart, setShownStart] = useState<string | null>(null)
+  // 選んだ記録（修正のダイアログを開いている）
+  const [selectedId, setSelectedId] = useState<number | null>(null)
   const start = shownStart ?? (today ? weekStart(today) : undefined)
   const dates = useMemo(() => (start ? weekDates(start) : []), [start])
   const range = start ? weekFetchRange(dates) : { from: '', to: '' }
@@ -44,6 +47,8 @@ export default function WeekView() {
     const byRecord = new Map(records.data?.map((record) => [record.id, record.category_id]))
     return (recordId: number) => byId.get(byRecord.get(recordId) ?? -1)
   }, [categories.data, records.data])
+
+  const selected = records.data?.find((record) => record.id === selectedId)
 
   if (error !== undefined) return <ErrorMessage>{t(errorMessageKey(error))}</ErrorMessage>
   if (!start || !today || !timezone || !categories.data) {
@@ -86,7 +91,9 @@ export default function WeekView() {
         segments={segments}
         categoryOf={categoryOf}
         locale={i18n.language}
+        onSelect={setSelectedId}
       />
+      {selected && <EditRecordDialog record={selected} onClose={() => setSelectedId(null)} />}
     </div>
   )
 }

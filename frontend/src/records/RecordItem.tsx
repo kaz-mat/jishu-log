@@ -10,6 +10,7 @@ import { formatMinutes } from '../lib/time.ts'
 import type { StudySession } from '../timer/queries.ts'
 import { useDeleteRecord, useUpdateRecord } from './queries.ts'
 import RecordForm from './RecordForm.tsx'
+import { selectableCategories } from './selectable.ts'
 import { buildRecordUpdate } from './update.ts'
 import type { RecordValues } from './validate.ts'
 
@@ -42,10 +43,7 @@ export default function RecordItem({ record, category, activeCategories, timezon
   }
 
   // 元のカテゴリがアーカイブ済みでも、その記録は修正できる
-  const selectable =
-    category?.is_archived && !activeCategories.includes(category)
-      ? [category, ...activeCategories]
-      : activeCategories
+  const selectable = selectableCategories(category, activeCategories)
 
   return (
     <li className="rounded-2xl border border-line bg-panel p-4">

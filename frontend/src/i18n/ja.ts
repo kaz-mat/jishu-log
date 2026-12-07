@@ -101,6 +101,9 @@ export const ja = {
     prevWeek: '前の週',
     nextWeek: '次の週',
     weekTitle: '週間の記録',
+    addButton: '手動で登録',
+    editTitle: '記録の修正',
+    close: '閉じる',
   },
   settings: {
     accountTitle: 'アカウント',

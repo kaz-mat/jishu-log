@@ -7,7 +7,6 @@ import { useMe } from '../auth/useMe.ts'
 import { useCategories } from '../categories/queries.ts'
 import ErrorMessage from '../components/ErrorMessage.tsx'
 import { groupByLocalDate } from '../lib/records.ts'
-import AddRecord from './AddRecord.tsx'
 import RecordFilters from './RecordFilters.tsx'
 import RecordItem from './RecordItem.tsx'
 import { useRecords, type RecordFilter } from './queries.ts'
@@ -28,9 +27,6 @@ export default function RecordListView() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
-      {me.data && categories.data && (
-        <AddRecord categories={categories.data} timezone={me.data.timezone} />
-      )}
       <RecordFilters filter={filter} categories={categories.data ?? []} onChange={setFilter} />
 
       {error !== undefined && <ErrorMessage>{t(errorMessageKey(error))}</ErrorMessage>}

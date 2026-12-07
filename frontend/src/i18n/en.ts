@@ -101,6 +101,9 @@ export const en: Translation = {
     prevWeek: 'Previous week',
     nextWeek: 'Next week',
     weekTitle: 'Weekly sessions',
+    addButton: 'Add manually',
+    editTitle: 'Edit session',
+    close: 'Close',
   },
   settings: {
     accountTitle: 'Account',

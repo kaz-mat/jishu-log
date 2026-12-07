@@ -22,10 +22,18 @@ type Props = {
   segments: WeekSegment[]
   categoryOf: (recordId: number) => Category | undefined
   locale: string
+  onSelect: (recordId: number) => void
 }
 
 /** 月曜始まりの週のグリッド。縦は0〜24時で、記録を帯で表す。 */
-export default function WeekGrid({ dates, today, segments, categoryOf, locale }: Props) {
+export default function WeekGrid({
+  dates,
+  today,
+  segments,
+  categoryOf,
+  locale,
+  onSelect,
+}: Props) {
   const { t } = useTranslation()
   const scrollRef = useRef<HTMLDivElement>(null)
 
@@ -93,10 +101,12 @@ export default function WeekGrid({ dates, today, segments, categoryOf, locale }:
                   const topRadius = segment.continuesFromPrevious ? 0 : 6
                   const bottomRadius = segment.continuesToNext ? 0 : 6
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={`${segment.id}-${segment.date}`}
                       title={category?.name}
-                      className={`absolute inset-x-1 overflow-hidden px-1.5 py-px text-[11px] leading-tight font-bold ${
+                      onClick={() => onSelect(segment.id)}
+                      className={`absolute inset-x-1 cursor-pointer overflow-hidden px-1.5 py-px text-left text-[11px] leading-tight font-bold ${
                         segment.running ? 'ring-2 ring-fg/70' : ''
                       }`}
                       style={{
@@ -108,7 +118,7 @@ export default function WeekGrid({ dates, today, segments, categoryOf, locale }:
                       }}
                     >
                       {category?.name ?? '—'}
-                    </div>
+                    </button>
                   )
                 })}
             </div>
